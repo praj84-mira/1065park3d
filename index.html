@@ -751,6 +751,7 @@ function goView(i, instant){ curView = i; const [nm, p, t] = VIEWS[i]; const to 
 const vb = document.getElementById('views');
 VIEWS.forEach((v, i) => { const b = document.createElement('button'); b.className = 'vbtn'; b.textContent = v[0]; b.onclick = () => goView(i); vb.appendChild(b); });
 { const b = document.createElement('button'); b.className = 'vbtn'; b.style.cssText = 'background:#8A5A2E;color:#fff;border-color:#8A5A2E'; b.textContent = '✨ Photoreal'; b.onclick = () => { tab = 'render'; document.getElementById('sheet').classList.remove('min'); renderPanel(); photoreal(); }; vb.appendChild(b); }
+{ const a = document.createElement('a'); a.className = 'vbtn'; a.href = '/bath.html'; a.textContent = '🛁 Primary bath'; a.style.textDecoration = 'none'; vb.appendChild(a); }
 
 /* ---------- interaction: pick, drag, rotate ---------- */
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

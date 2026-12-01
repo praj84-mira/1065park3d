@@ -20,6 +20,7 @@ export default async function handler(req, res) {
       }
       case 'delItem': d.items = d.items.filter(x => x.id !== b.id); break;
       case 'delRender': d.renders = d.renders.filter(x => x.id !== b.id); break;
+      case 'delBathRender': d.bathRenders = d.bathRenders.filter(x => x.id !== b.id); break;
       default: return res.status(400).json({ error: 'Unknown op' });
     }
     await write(d);

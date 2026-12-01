@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Primary Bath 13AB — Tile Views</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1f1d1a;--muted:#77706a;--line:#e4ded5;--bg:#faf8f4;--accent:#8a5a35;--chip:#f1ece4}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#d9d6d0;font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+#wrap{position:fixed;inset:0}
+#wrap canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+header{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 8px;pointer-events:none;background:linear-gradient(rgba(250,248,244,.92),rgba(250,248,244,0))}
+header h1{margin:0;font-family:"Cormorant Garamond",serif;font-weight:600;font-size:22px}
+header .sub{font-size:11px;color:var(--muted);margin-top:1px}
+#views{display:flex;gap:6px;margin-top:8px;overflow-x:auto;pointer-events:auto;scrollbar-width:none}
+.vbtn{flex:none;border:1px solid var(--line);background:rgba(255,255,255,.88);border-radius:16px;padding:6px 11px;font:500 12px Inter,sans-serif;color:var(--ink);cursor:pointer;text-decoration:none}
+.vbtn.hot{background:#8A5A2E;color:#fff;border-color:#8A5A2E}
+#sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-top-left-radius:16px;border-top-right-radius:16px;box-shadow:0 -6px 24px rgba(0,0,0,.12);display:flex;flex-direction:column;max-height:46vh;padding-bottom:env(safe-area-inset-bottom);transition:max-height .25s}
+#sheet.min{max-height:calc(92px + env(safe-area-inset-bottom))}
+#grab{height:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+#grab span{width:38px;height:4px;border-radius:2px;background:#cfc8bd}
+#tabs{display:flex;gap:4px;overflow-x:auto;padding:0 10px 8px;flex:none;scrollbar-width:none}
+.tab{flex:none;border:0;background:transparent;font:500 13px Inter,sans-serif;color:var(--muted);padding:7px 10px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.tab.on{background:var(--ink);color:#fff}
+.tab i{width:10px;height:10px;border-radius:2px;display:inline-block}
+#panel{overflow-y:auto;padding:4px 14px 16px;flex:1}
+#sheet.min #panel{display:none}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 7px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.tile{border:1px solid var(--line);background:#fff;border-radius:12px;padding:6px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.tile.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.tile img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;background:#eee}
+.tile b{display:block;font-size:12px;font-weight:600;margin-top:5px;line-height:1.2}
+.tile span{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.25}
+.row{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 12px;font:500 13px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.chip.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.btn{border:0;background:var(--accent);color:#fff;font:600 14px Inter,sans-serif;border-radius:12px;padding:11px 14px;cursor:pointer;width:100%}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.note{font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:10px}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:14px Inter,sans-serif;background:#fff;color:var(--ink)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.gal button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0;overflow:hidden;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.gal img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.gal div{padding:5px 7px;font-size:10.5px;line-height:1.3;color:var(--muted)}
+.gal div b{color:var(--ink);font-weight:600}
+.card{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+#dlg{position:absolute;inset:0;background:rgba(20,18,16,.82);display:none;flex-direction:column;z-index:10;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px)}
+#dlg.show{display:flex}
+#dlg .top{display:flex;align-items:center;gap:8px;color:#fff;font-size:13px;margin-bottom:8px}
+#dlg .top .grow{flex:1;min-width:0;line-height:1.35}
+#dlg .x{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:10px;padding:8px 12px;font:600 13px Inter,sans-serif;cursor:pointer}
+#cmp{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;user-select:none;touch-action:none}
+#cmp .frame{position:relative;max-width:100%;max-height:100%}
+#cmp img{display:block;max-width:100%;max-height:calc(100vh - 230px);border-radius:8px}
+#cmp .over{position:absolute;inset:0;overflow:hidden;border-radius:8px}
+#cmp .over img{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
+#cmp .bar{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.5)}
+#cmp .knob{position:absolute;top:50%;width:34px;height:34px;margin:-17px 0 0 -16px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font-size:13px;color:#333}
+#cmp .tag{position:absolute;bottom:8px;font-size:11px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:3px 7px}
+#dlg .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#dlg .acts .btn{width:auto;flex:1 1 200px}
+#toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:9px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+#hint{position:absolute;left:50%;transform:translateX(-50%);top:108px;font-size:11px;color:var(--muted);background:rgba(255,255,255,.8);border-radius:10px;padding:4px 9px;pointer-events:none}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:"Cormorant Garamond",serif;font-size:22px;color:var(--muted)}
+@media (min-width:900px){
+ #sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:16px;max-height:calc(100vh - 140px)}
+ #sheet.min{max-height:92px}
+}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="wrap">
+ <div id="loading">Building the bathroom…</div>
+ <header>
+  <h1>Primary Bath · 13AB</h1>
+  <div class="sub">Standing at the door (★ on the plan), looking at the shower · tile to scale, room approximate</div>
+  <div id="views"></div>
+ </header>
+ <div id="hint">Drag to look around · pinch or scroll to zoom</div>
+ <div id="sheet"><div id="grab"><span></span></div><div id="tabs"></div><div id="panel"></div></div>
+ <div id="dlg"></div>
+ <div id="toast"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+/* ---------- plan (inches). x east from the toilet-end wall, z = -(distance north of the door wall), y up ---------- */
+const RW = 130;      // 10'-10" toilet wall to shower end wall
+const RD = 60;       // 5'-0" door wall to vanity wall
+const H = 96;        // ceiling (assumed 8'-0")
+const GX = 102;      // shower glass line (shower is 28" wide)
+const DOOR = [43, 77];  // door opening in the south wall
+const VAN = [33, 98], VD = 21, VH = 34;   // 5'-5" double vanity
+const TOILET_X = 16;
+const STAR = { x: 39, y: 63, z: -7 };    // eye position at the red star
+const HOME = { yaw: -0.42, pitch: -0.14, fov: 70 };
+
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+function h(tag, attrs = {}, ...kids){ const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'on') e.onclick = v; else if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v === true ? '' : v); } kids.flat().forEach(k => k != null && e.append(k)); return e; }
+let toastT; function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+const fileUrl = p => '/api/file?p=' + encodeURIComponent(p);
+const ls = { get(k, d){ try { const v = localStorage.getItem('bath13ab-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v){ try { localStorage.setItem('bath13ab-' + k, JSON.stringify(v)); } catch {} } };
+function rng(seed){ let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+const mix = (a, b, t) => { const A = new THREE.Color(a), B = new THREE.Color(b); return '#' + A.lerp(B, t).getHexString(); };
+function shade(hex, amt){ const c = new THREE.Color(hex), o = {}; c.getHSL(o); c.setHSL(o.h, o.s, Math.min(1, Math.max(0, o.l + amt))); return '#' + c.getHexString(); }
+
+/* ---------- procedural tile drawing (every pattern is a seamless patch, in inches) ---------- */
+// marble look inside a clip region: base wash, soft clouds, a few veins
+const seed = (...a) => rng(a.reduce((s, v) => (s * 131 + (v | 0) + 7919) >>> 0, 2166136261));
+const wrapI = (i, n) => ((i % n) + n) % n;
+function marble(x, r, box, o){
+  const [bx, by, bw, bh] = box;
+  if (!o.noBase) { x.fillStyle = shade(o.base, (r() - .5) * (o.tone || .04)); x.fillRect(bx, by, bw, bh); }
+  for (let i = 0; i < (o.clouds || 4); i++) { const cx = bx + r()*bw, cy = by + r()*bh, rr = Math.max(bw, bh) * (.25 + r()*.5);
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr); g.addColorStop(0, o.cloud || 'rgba(0,0,0,.035)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(bx, by, bw, bh); }
+  const n = o.veins == null ? 3 : o.veins;
+  for (let i = 0; i < n; i++) {
+    const a = (o.angle ?? .6) + (r() - .5) * 1.4, len = Math.max(bw, bh) * 1.6, cx = bx + r()*bw, cy = by + r()*bh;
+    const x0 = cx - Math.cos(a)*len/2, y0 = cy - Math.sin(a)*len/2, x1 = cx + Math.cos(a)*len/2, y1 = cy + Math.sin(a)*len/2;
+    x.filter = o.soft ? `blur(${o.soft}px)` : 'none'; x.strokeStyle = o.vein; x.globalAlpha = (o.veinA || .5) * (.4 + r()*.6); x.lineWidth = (o.veinW || 1.2) * (.4 + r()*1.4);
+    x.beginPath(); x.moveTo(x0, y0);
+    x.bezierCurveTo(x0 + (x1-x0)*.33 + (r()-.5)*bw*.6, y0 + (y1-y0)*.33 + (r()-.5)*bh*.6, x0 + (x1-x0)*.66 + (r()-.5)*bw*.6, y0 + (y1-y0)*.66 + (r()-.5)*bh*.6, x1, y1); x.stroke();
+    if (r() < .6) { x.lineWidth *= .4; x.globalAlpha *= .7; x.beginPath(); x.moveTo(cx, cy); x.quadraticCurveTo(cx + (r()-.5)*bw*.5, cy + (r()-.5)*bh*.5, cx + (r()-.5)*bw, cy + (r()-.5)*bh); x.stroke(); }
+    x.globalAlpha = 1; x.filter = 'none';
+  }
+}
+function clipRect(x, rx, ry, rw, rh, fn){ x.save(); x.beginPath(); x.rect(rx, ry, rw, rh); x.clip(); fn(); x.restore(); }
+function gridTiles(tw, th, cols, rows, grout, o, offset = 0){
+  return (x, W, Hh, ppi, r) => { x.fillStyle = grout; x.fillRect(0, 0, W, Hh); const g = Math.max(1, o.g * ppi);
+    for (let j = 0; j < rows; j++) for (let i = -1; i <= cols; i++) { const sx = (i + (j * offset) % 1) * tw * ppi, sy = j * th * ppi;
+      const tr = seed(o.seed || 1, wrapI(i, cols), j); clipRect(x, sx + g/2, sy + g/2, tw*ppi - g, th*ppi - g, () => marble(x, tr, [sx, sy, tw*ppi, th*ppi], { ...o, veinW: (o.veinW || 1) * ppi * .1 })); } };
+}
+const PEARL = { base: '#EDEBE7', vein: '#86817B', veinA: .5, veins: 6, veinW: 2.6, soft: 1.2, clouds: 7, cloud: 'rgba(120,115,110,.08)', angle: .9, tone: .035, g: .125 };
+
+function fishScale(o){ // fan-shaped scallops, rows offset by half a piece; patch = 2 pieces x 2 rows
+  return (x, W, Hh, ppi) => { const sw = o.w * ppi, ph = o.pitch * ppi, rad = sw / 2, g = Math.max(1.2, o.g * ppi), cols = Math.round(W / sw), rows = Math.round(Hh / ph);
+    x.fillStyle = o.grout; x.fillRect(0, 0, W, Hh);
+    for (let j = rows + 2; j >= -3; j--) for (let i = -1; i <= cols; i++) { // upper rows overlap lower ones, so their round bottoms show
+      const r = seed(9, wrapI(i, cols), wrapI(j, rows)), cx = i * sw + (wrapI(j, 2) ? sw/2 : 0), top = j * ph - ph, bottom = j * ph + ph;
+      x.save(); x.beginPath(); x.moveTo(cx - rad + g/2, top); x.lineTo(cx - rad + g/2, bottom - rad); x.arc(cx, bottom - rad, rad - g/2, Math.PI, 0, true); x.lineTo(cx + rad - g/2, top); x.closePath(); x.clip();
+      const tone = shade(o.base, (r() - .5) * .07), gr = x.createLinearGradient(cx - rad, top, cx + rad, bottom);
+      gr.addColorStop(0, shade(tone, .06)); gr.addColorStop(.55, tone); gr.addColorStop(1, shade(tone, -.03)); x.fillStyle = gr; x.fillRect(cx - rad, top, sw, bottom - top);
+      if (o.vein) marble(x, r, [cx - rad, bottom - sw, sw, sw], { noBase: true, vein: o.vein, veinA: .25, veins: 1, clouds: 0, veinW: ppi * .05 });
+      const hy = bottom - rad * 1.1, hl = x.createRadialGradient(cx - rad*.3, hy, 0, cx - rad*.3, hy, rad*1.1); hl.addColorStop(0, 'rgba(255,255,255,.12)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = hl; x.fillRect(cx - rad, top, sw, bottom - top);
+      x.restore();
+    } };
+}
+function herringbone(o){ // L = n*W pieces; 90° staircase drawn on a 2n x 2n patch, rotated 45° on the wall
+  return (x, W, Hh, ppi, r) => { const n = o.n, u = o.w * ppi, g = Math.max(1, o.g * ppi);
+    x.fillStyle = o.grout; x.fillRect(0, 0, W, Hh);
+    const piece = (cx, cy, cw, ch) => { const px = cx * u, py = Hh - (cy + ch) * u, tr = seed(5, wrapI(cx, 2*n), wrapI(cy, 2*n), cw); clipRect(x, px + g/2, py + g/2, cw*u - g, ch*u - g, () => marble(x, tr, [px, py, cw*u, ch*u], { ...o, veinW: ppi * .04 })); };
+    for (let m = -4; m <= 4; m++) for (let k = -4*n; k <= 4*n; k++) { const ox = n*m, oy = -n*m;
+      for (const [sx, sy] of [[0,0],[2*n,0],[0,2*n],[2*n,2*n],[-2*n,0],[0,-2*n]]) {
+        const hx = k + ox + sx, hy = k + oy + sy; if (hx > -n-1 && hx < 2*n+1 && hy > -n-1 && hy < 2*n+1) piece(hx, hy, n, 1);
+        const vx = k + n + ox + sx, vy = k - n + 1 + oy + sy; if (vx > -n-1 && vx < 2*n+1 && vy > -n-1 && vy < 2*n+1) piece(vx, vy, 1, n); } } };
+}
+function zellige(o){
+  return (x, W, Hh, ppi, r) => { const tw = o.tw * ppi, th = o.th * ppi, g = Math.max(1, o.g * ppi); x.fillStyle = o.grout; x.fillRect(0, 0, W, Hh);
+    for (let j = 0; j < Math.round(Hh/th); j++) for (let i = 0; i < Math.round(W/tw); i++) { const sx = i*tw + (o.offset && j % 2 ? tw/2 : 0), sy = j*th;
+      for (const dx of [0, -W]) { const r = seed(3, i, j), ax = sx + dx, c = shade(o.base, (r() - .5) * o.vary);
+        x.fillStyle = c; x.beginPath(); const jt = () => (r() - .5) * g * .9; x.moveTo(ax + g/2 + jt(), sy + g/2 + jt()); x.lineTo(ax + tw - g/2 + jt(), sy + g/2 + jt()); x.lineTo(ax + tw - g/2 + jt(), sy + th - g/2 + jt()); x.lineTo(ax + g/2 + jt(), sy + th - g/2 + jt()); x.closePath(); x.fill();
+        const gr = x.createRadialGradient(ax + tw*(.3 + r()*.4), sy + th*(.3 + r()*.4), 0, ax + tw/2, sy + th/2, tw*.8); gr.addColorStop(0, 'rgba(255,255,255,' + (o.glow || .12) + ')'); gr.addColorStop(1, 'rgba(0,0,0,' + (o.edge || .12) + ')'); x.fillStyle = gr; x.fill(); } } };
+}
+function fluted(o){
+  return (x, W, Hh, ppi, r) => { x.fillStyle = o.grout; x.fillRect(0, 0, W, Hh); const g = Math.max(1, o.g * ppi), tw = o.tw * ppi, th = o.th * ppi;
+    for (let j = 0; j < Math.round(Hh/th); j++) for (let i = 0; i < Math.round(W/tw); i++) { const sx = i*tw, sy = j*th + (i % 2 ? th/2 : 0);
+      for (const dy of [0, -Hh]) clipRect(x, sx + g/2, sy + dy + g/2, tw - g, th - g, () => { marble(x, seed(4, i, j), [sx, sy + dy, tw, th], { base: o.base, vein: o.vein, veinA: .35, veins: 2, veinW: ppi*.05, clouds: 2, angle: 1.4 });
+        const f = o.flute * ppi; for (let k = 0; k < Math.ceil(tw / f); k++) { const gr = x.createLinearGradient(sx + k*f, 0, sx + (k+1)*f, 0); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(.35, 'rgba(255,255,255,.10)'); gr.addColorStop(.6, 'rgba(255,255,255,.04)'); gr.addColorStop(1, 'rgba(0,0,0,.35)'); x.fillStyle = gr; x.fillRect(sx + k*f, sy + dy, f, th); } }); } };
+}
+function mop(o){
+  return (x, W, Hh, ppi, r) => { x.fillStyle = '#d9d6d0'; x.fillRect(0, 0, W, Hh); const g = Math.max(1, .06*ppi), tw = o.tw*ppi, th = o.th*ppi;
+    const hues = ['#F3EEE6','#EDE9EF','#E7EEEC','#F1E8E4','#ECEBE3','#E4E9F0'];
+    for (let j = 0; j < Math.round(Hh/th); j++) for (let i = -1; i <= Math.round(W/tw); i++) { const sx = i*tw + (j % 2 ? tw/2 : 0), sy = j*th;
+      const r = seed(6, wrapI(i, Math.round(W/tw)), j); clipRect(x, sx + g/2, sy + g/2, tw - g, th - g, () => { x.fillStyle = hues[Math.floor(r()*hues.length)]; x.fillRect(sx, sy, tw, th);
+        for (let k = 0; k < 6; k++) { x.strokeStyle = ['rgba(255,170,200,.25)','rgba(150,220,210,.25)','rgba(170,180,255,.22)','rgba(255,255,255,.5)'][k % 4]; x.lineWidth = ppi*.06; x.beginPath(); const y0 = sy + r()*th; x.moveTo(sx, y0); x.bezierCurveTo(sx + tw*.3, y0 + (r()-.5)*th, sx + tw*.7, y0 + (r()-.5)*th, sx + tw, y0 + (r()-.5)*th*.5); x.stroke(); } }); } };
+}
+function mirrorTile(o){
+  return (x, W, Hh, ppi, r) => { x.fillStyle = '#5b5852'; x.fillRect(0, 0, W, Hh); const g = Math.max(1, .06*ppi), tw = o.tw*ppi, th = o.th*ppi;
+    for (let j = 0; j < Math.round(Hh/th); j++) for (let i = -1; i <= Math.round(W/tw); i++) { const sx = i*tw + (j % 2 ? tw/2 : 0), sy = j*th;
+      const r = seed(8, wrapI(i, Math.round(W/tw)), j); clipRect(x, sx + g/2, sy + g/2, tw - g, th - g, () => { x.fillStyle = shade('#B9B6AE', (r()-.5)*.08); x.fillRect(sx, sy, tw, th);
+        for (let k = 0; k < 14; k++) { const cx = sx + r()*tw, cy = sy + r()*th, rr = (.3 + r()*1.4)*ppi; const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rr); gr.addColorStop(0, r() < .5 ? 'rgba(70,60,45,.35)' : 'rgba(230,225,210,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(sx, sy, tw, th); } }); } };
+}
+function slab(o){
+  return (x, W, Hh, ppi, r) => { x.fillStyle = o.grout; x.fillRect(0, 0, W, Hh); const g = Math.max(1, o.g*ppi);
+    clipRect(x, g/2, g/2, W - g, Hh - g, () => { marble(x, r, [0, 0, W, Hh], { base: o.base, vein: o.vein2, veinA: .25, veins: 10, veinW: ppi*.08, clouds: 6, angle: 1.1 }); marble(x, r, [0, 0, W, Hh], { noBase: true, vein: o.vein, veinA: .7, veins: 4, veinW: ppi*.35, clouds: 0, angle: 1.0 }); }); };
+}
+
+/* tile library: patch = [w, h] inches of one seamless repeat; swatch = inches shown in the thumbnail */
+const PATTERNS = {
+  pearl32: { patch: [128, 128], ppi: 6, draw: gridTiles(32, 32, 4, 4, '#C9C6C1', PEARL), mat: { roughness: .32 } },
+  pearl24: { patch: [96, 96], ppi: 7, draw: gridTiles(24, 24, 4, 4, '#C9C6C1', PEARL), mat: { roughness: .32 } },
+  pearl2448: { patch: [144, 96], ppi: 5, draw: gridTiles(48, 24, 3, 4, '#C9C6C1', PEARL), mat: { roughness: .12 } },
+  pearlFloor: { patch: [48, 48], ppi: 8, draw: gridTiles(24, 12, 2, 4, '#BDB9B3', PEARL, .5), mat: { roughness: .35 } },
+  pearl2x2: { patch: [16, 16], ppi: 24, draw: gridTiles(2, 2, 8, 8, '#BDB9B3', { ...PEARL, veins: 1 }), mat: { roughness: .7 } },
+  pearlChevron: { patch: [8, 10], ppi: 40, draw: (x, W, Hh, ppi, r) => { x.fillStyle = '#C9C6C1'; x.fillRect(0, 0, W, Hh); const cw = 2*ppi, rise = 1*ppi, ph = 2*ppi, g = Math.max(1, .1*ppi);
+      for (let c = 0; c < 4; c++) for (let j = -2; j < 7; j++) { const x0 = c*cw, s = c % 2 ? -1 : 1, y0 = j*ph + (c % 2 ? rise : 0);
+        x.save(); x.beginPath(); x.moveTo(x0 + g/2, y0 + g/2); x.lineTo(x0 + cw - g/2, y0 + s*rise + g/2); x.lineTo(x0 + cw - g/2, y0 + s*rise + ph - g/2); x.lineTo(x0 + g/2, y0 + ph - g/2); x.closePath(); x.clip(); marble(x, seed(2, c, wrapI(j, 5)), [x0, y0 - rise, cw, ph + 2*rise], { ...PEARL, veins: 1, veinW: ppi*.04 }); x.restore(); } }, mat: { roughness: .1 } },
+  calacatta: { patch: [48, 96], ppi: 6, draw: slab({ base: '#F2F0EC', vein: '#9C8B74', vein2: '#B9B4AD', grout: '#D8D4CE', g: .0625 }), mat: { roughness: .12 } },
+  whiteZellige: { patch: [16, 16], ppi: 24, draw: zellige({ tw: 4, th: 4, base: '#F1EEE7', vary: .06, grout: '#E2DED6', g: .08, glow: .25, edge: .08 }), mat: { roughness: .08 } },
+  bardot: { patch: [5, 4], ppi: 60, draw: fishScale({ w: 2.5, pitch: 2, base: '#1C1C1E', vein: '#5E5D5C', grout: '#2E2D2C', g: .08 }), mat: { roughness: .1 } },
+  bardotPorcelain: { patch: [48, 48], ppi: 8, draw: gridTiles(24, 24, 2, 2, '#2E2D2C', { base: '#1D1D1F', vein: '#76726C', veinA: .5, veins: 3, clouds: 3, cloud: 'rgba(255,255,255,.03)', angle: .8, tone: .04, g: .125 }), mat: { roughness: .12 } },
+  nero: { patch: [6, 6], ppi: 60, rot: Math.PI/4, draw: herringbone({ n: 3, w: 1, base: '#151516', vein: '#E9E6E0', veinA: .35, veins: 1, clouds: 1, cloud: 'rgba(255,255,255,.04)', tone: .05, grout: '#3A3938', g: .08 }), mat: { roughness: .1 } },
+  thassos: { patch: [6, 6], ppi: 60, rot: Math.PI/4, draw: herringbone({ n: 3, w: 1, base: '#F6F5F2', vein: '#D8D4CC', veinA: .3, veins: 1, clouds: 1, tone: .02, grout: '#E7E4DE', g: .08 }), mat: { roughness: .45 } },
+  blackZellige: { patch: [20, 20], ppi: 20, draw: zellige({ tw: 5, th: 5, base: '#1E2124', vary: .07, grout: '#1A1A1A', g: .1, glow: .1, edge: .25 }), mat: { roughness: .06 } },
+  fluted: { patch: [12, 48], ppi: 12, draw: fluted({ tw: 6, th: 24, flute: .75, base: '#1A1A1B', vein: '#8D8A86', grout: '#262626', g: .06 }), mat: { roughness: .5 } },
+  mop: { patch: [6, 6], ppi: 50, draw: mop({ tw: 1.5, th: .75 }), mat: { roughness: .15, metalness: .15 } },
+  mirror: { patch: [24, 16], ppi: 14, draw: mirrorTile({ tw: 12, th: 4 }), mat: { roughness: .08, metalness: .85 } },
+  verde: { patch: [8, 16], ppi: 22, draw: gridTiles(2, 8, 4, 2, '#D9D7CF', { base: '#1F4A3A', vein: '#DCE7DE', veinA: .5, veins: 2, clouds: 3, cloud: 'rgba(0,0,0,.08)', angle: 1.2, tone: .07, g: .08 }), mat: { roughness: .12 } },
+  celeste: { patch: [24, 24], ppi: 12, draw: gridTiles(12, 12, 2, 2, '#E5E5E2', { base: '#B8CBD8', vein: '#F4F4F0', veinA: .6, veins: 3, clouds: 4, cloud: 'rgba(255,255,255,.12)', angle: .5, tone: .05, g: .0625 }), mat: { roughness: .12 } },
+};
+
+const TILES = [
+  // shower walls + door wall
+  { id: 'pearl32', slot: 'walls', name: 'Pearl Arabesque 32×32 satin', note: 'Daltile MA72 · the plan · ~$12.80/sf', pat: 'pearl32', swatchIn: 66, photo: 'https://s7d9.scene7.com/is/image/daltile/DAL_MA72_32x32_PearlArabseque_POL_Silo_04?$PRODUCTIMAGE$',
+    desc: 'Daltile Marble Attaché Lavish Pearl Arabesque (MA72) porcelain, large-format 32"x32" square tiles in a straight stack grid, satin finish (soft sheen, not mirror-glossy), white ground with soft grey arabesque marble veining that varies a lot from tile to tile (V4), thin 1/8" light grey grout lines.' },
+  { id: 'pearl2448', slot: 'walls', name: 'Pearl Arabesque 24×48 polished', note: 'MA72 · ~$9.18/sf', pat: 'pearl2448', swatchIn: 98, photo: 'https://s7d9.scene7.com/is/image/daltile/DAL_MA72_12x24_PearlArabesque_4up?$TRIMTHUMBNAIL$',
+    desc: 'Daltile Marble Attaché Lavish Pearl Arabesque (MA72) porcelain, large-format 24"x48" tiles laid horizontally in a straight stack, polished (glossy, reflective), white ground with soft grey arabesque marble veining that varies tile to tile, thin 1/8" light grey grout.' },
+  { id: 'pearl24', slot: 'walls', name: 'Pearl Arabesque 24×24 satin', note: 'MA72 · price TBD', pat: 'pearl24', swatchIn: 50, photo: 'https://s7d9.scene7.com/is/image/daltile/DAL_MA72_24x24_PearlArabesque_grid?$TRIMTHUMBNAIL$',
+    desc: 'Daltile Marble Attaché Lavish Pearl Arabesque (MA72) porcelain, 24"x24" square tiles in a straight stack grid, satin finish, white ground with soft grey arabesque marble veining, thin 1/8" light grey grout.' },
+  { id: 'pearlChevron', slot: 'walls', name: 'Pearl Arabesque chevron mosaic', note: 'MA72 2×5 chevron · the sample', pat: 'pearlChevron', swatchIn: 10,
+    desc: 'Daltile Pearl Arabesque (MA72) 2x5 chevron mosaic, polished, small marble-look porcelain pieces forming vertical chevron columns, white with soft grey veining, light grey grout.' },
+  { id: 'calacatta', slot: 'walls', name: 'Calacatta slab look', note: 'Porcelain slab · ~$3–10/sf', pat: 'calacatta', swatchIn: 60,
+    desc: 'large Calacatta-look porcelain slabs (48"x96"), polished, bright white with bold grey and soft gold veining, almost no grout lines.' },
+  { id: 'whiteZellige', slot: 'walls', name: 'White zellige 4×4', note: 'F&D / Clé look · ~$11/sf', pat: 'whiteZellige', swatchIn: 16,
+    desc: 'glossy handmade-look white zellige 4"x4" tiles, uneven edges and subtle tone variation, thin off-white grout.' },
+  // focus wall behind vanity + toilet
+  { id: 'bardot', slot: 'focus', name: 'Bardot Noir fish scale', note: 'Marazzi ED72 · the plan · $57.76/sf', pat: 'bardot', swatchIn: 10, photo: 'https://nexoraflooring.com/cdn/shop/files/MZ_ED72_2x5_Bardot_20Noir_Fishscale_Msc_PL_LivePanel_01.jpg?v=1793243039&width=1200',
+    desc: 'Marazzi Editorial Bardot Noir 2x5 fish scale mosaic (ED72FSL25PL), polished colorbody porcelain, deep black with faint charcoal marble movement, small scallop-shaped pieces about 2.5" wide with rounded bottoms, rows offset by half a piece, thin dark charcoal grout, glossy highlights.' },
+  { id: 'nero', slot: 'focus', name: 'Nero Marquina herringbone', note: 'HD Ivy Hill · $15.52/sf', pat: 'nero', swatchIn: 12,
+    desc: 'polished black Nero Marquina marble herringbone mosaic, small 1"x3" pieces laid at 45 degrees, crisp white veining, dark grey grout.' },
+  { id: 'bardotLarge', slot: 'focus', name: 'Bardot Noir 24×24 polished', note: 'Marazzi field tile · ~$9.46/sf', pat: 'bardotPorcelain', swatchIn: 50,
+    desc: 'Marazzi Editorial Bardot Noir 24"x24" polished porcelain field tile in a straight grid, deep black with soft grey-white marble veining, thin dark grout.' },
+  { id: 'blackZellige', slot: 'focus', name: 'Black zellige 5×5', note: 'F&D Caviale · ~$7/sf', pat: 'blackZellige', swatchIn: 20,
+    desc: 'glossy ink-black handmade-look zellige 5"x5" tiles, uneven edges, strong tone variation from charcoal to blue-black, thin black grout.' },
+  { id: 'fluted', slot: 'focus', name: 'Fluted black marble', note: 'F&D 6×24 · $29.99/sf', pat: 'fluted', swatchIn: 24,
+    desc: 'black marble 6"x24" tiles with vertical 3/4" flutes (reeded), honed, laid vertically in a half-offset, thin black grout.' },
+  { id: 'mop', slot: 'focus', name: 'Mother of pearl', note: 'F&D Calla Tahitian · $21.61/sf', pat: 'mop', swatchIn: 8,
+    desc: 'natural mother-of-pearl shell mosaic, small rectangular pieces in a brick pattern, pearly white with iridescent pink, green and blue shimmer that changes with the light.' },
+  { id: 'mirror', slot: 'focus', name: 'Antique mirror 4×12', note: 'F&D · ~$18/sf', pat: 'mirror', swatchIn: 30,
+    desc: 'antique mirror glass 4"x12" tiles in a horizontal brick pattern, smoky silver with dark mottled foxing, reflective.' },
+  { id: 'verde', slot: 'focus', name: 'Green marble stack', note: 'HD / F&D · ~$18/sf', pat: 'verde', swatchIn: 16,
+    desc: 'polished deep green Verde marble 2"x8" tiles in a vertical straight stack, white and pale green veining, light grout.' },
+  { id: 'celeste', slot: 'focus', name: 'Blue Celeste marble', note: 'TileBar / F&D · ~$29/sf', pat: 'celeste', swatchIn: 36,
+    desc: 'polished Blue Celeste marble 12"x12" tiles in a straight grid, soft sky blue with white veining, thin light grout.' },
+  { id: 'thassos', slot: 'focus', name: 'Thassos herringbone', note: 'F&D · $21.99/sf', pat: 'thassos', swatchIn: 12,
+    desc: 'honed pure white Thassos marble herringbone mosaic, 1"x3" pieces at 45 degrees, white grout, quiet and tonal.' },
+  { id: 'same', slot: 'focus', name: 'No accent (same as walls)', note: 'Cheapest: one tile everywhere', pat: null, swatchIn: 0, desc: '' },
+];
+
+/* ---------- textures ---------- */
+const texCache = new Map();
+function patternCanvas(key){
+  const P = PATTERNS[key]; if (P._c) return P._c;
+  const c = document.createElement('canvas'); c.width = Math.round(P.patch[0] * P.ppi); c.height = Math.round(P.patch[1] * P.ppi);
+  const x = c.getContext('2d'); P.draw(x, c.width, c.height, P.ppi, rng(key.length * 977 + 13)); return (P._c = c);
+}
+function patternTex(key){
+  if (texCache.has(key)) return texCache.get(key);
+  const t = new THREE.CanvasTexture(patternCanvas(key)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  if (PATTERNS[key].rot) { t.center.set(0, 0); t.rotation = PATTERNS[key].rot; }
+  texCache.set(key, t); return t;
+}
+// swatch: the pattern tiled over `inches` of wall, as a JPEG data URL (also sent to the image model)
+const swatchCache = new Map();
+function swatch(tile, px = 512){
+  const key = tile.id + px; if (swatchCache.has(key)) return swatchCache.get(key);
+  let url = '';
+  if (tile.img) url = tile.img;
+  else if (tile.pat) { const P = PATTERNS[tile.pat], src = patternCanvas(tile.pat), c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d');
+    const s = px / tile.swatchIn / P.ppi, big = px / s * 2; x.save(); x.translate(px/2, px/2); if (P.rot) x.rotate(P.rot); x.scale(s, s);
+    x.fillStyle = x.createPattern(src, 'repeat'); x.fillRect(-big, -big, 2*big, 2*big); x.restore(); url = c.toDataURL('image/jpeg', .88); }
+  swatchCache.set(key, url); return url;
+}
+function photoTex(tile){ // custom tile from a product photo
+  if (texCache.has(tile.id)) return texCache.get(tile.id);
+  const t = new THREE.TextureLoader().load(tile.img, () => draw()); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; texCache.set(tile.id, t); return t;
+}
+
+/* ---------- renderer / scene ---------- */
+const wrap = $('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .9;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+wrap.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#e9e6e1');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = .55;
+const camera = new THREE.PerspectiveCamera(HOME.fov, 1, 0.5, 2000);
+camera.position.set(STAR.x, STAR.y, STAR.z);
+
+const std = o => new THREE.MeshStandardMaterial(o);
+const VANITIES = {
+  oak: { name: 'White oak', color: '#B89A74', rough: .6, desc: 'a floating rift-cut white oak double vanity with a white quartz top' },
+  walnut: { name: 'Walnut', color: '#5A3D2B', rough: .5, desc: 'a floating walnut double vanity with a white quartz top' },
+  white: { name: 'White lacquer', color: '#F1EEE8', rough: .35, desc: 'a floating white lacquer double vanity with a white quartz top' },
+  ink: { name: 'Ink blue', color: '#23314A', rough: .45, desc: 'a floating ink-blue painted double vanity with a white quartz top' },
+};
+const MAT = {
+  paint: std({ color: '#EFECE6', roughness: .9 }),
+  ceiling: std({ color: '#F7F5F1', roughness: .95 }),
+  vanity: std({ color: '#B89A74', roughness: .6 }),
+  quartz: std({ color: '#F6F5F2', roughness: .25 }),
+  sink: std({ color: '#FFFFFF', roughness: .15 }),
+  nickel: std({ color: '#D9D2C4', metalness: 1, roughness: .18 }),
+  porcelain: std({ color: '#FBFBFA', roughness: .12 }),
+  mirror: std({ color: '#DDE2E6', metalness: 1, roughness: .02 }),
+  glass: new THREE.MeshPhysicalMaterial({ color: '#dfeaee', roughness: .02, metalness: 0, transparent: true, opacity: .14, depthWrite: false, side: THREE.DoubleSide }),
+  door: std({ color: '#F2EFE9', roughness: .5 }),
+  light: std({ color: '#ffffff', emissive: '#FFF1DA', emissiveIntensity: 1.2 }),
+  dark: std({ color: '#2a2a2a', roughness: .6 }),
+};
+const tileMats = { walls: std({ color: '#fff', roughness: .3 }), focus: std({ color: '#fff', roughness: .1 }), floor: std({ color: '#fff', roughness: .35 }), shFloor: std({ color: '#fff', roughness: .7 }) };
+
+// a wall panel from (x0,z0) to (x1,z1), y0..y1, facing into the room; UVs in inches so textures stay to scale
+function panel(mat, x0, z0, x1, z1, y0 = 0, y1 = H, uOff = 0){
+  const len = Math.hypot(x1 - x0, z1 - z0), geo = new THREE.PlaneGeometry(len, y1 - y0);
+  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uOff + uv.getX(i) * len, y0 + uv.getY(i) * (y1 - y0));
+  const m = new THREE.Mesh(geo, mat); m.position.set((x0 + x1)/2, (y0 + y1)/2, (z0 + z1)/2); m.rotation.y = Math.atan2(-(z1 - z0), x1 - x0); m.receiveShadow = true; scene.add(m); return m;
+}
+function floorPlane(mat, x0, x1, z0, z1, y = 0){
+  const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0), uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, x0 + uv.getX(i) * (x1 - x0), -z1 + uv.getY(i) * (z1 - z0));
+  const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI/2; m.position.set((x0 + x1)/2, y, (z0 + z1)/2); m.receiveShadow = true; scene.add(m); return m;
+}
+const box = (w, hh, d, mat, x, y, z, r = 0) => { const m = new THREE.Mesh(r ? new RoundedBoxGeometry(w, hh, d, 3, r) : new THREE.BoxGeometry(w, hh, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+const cyl = (r0, r1, hh, mat, x, y, z, seg = 32) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, hh, seg), mat); m.position.set(x, y, z); m.castShadow = true; scene.add(m); return m; };
+
+/* walls — blue on the plan = Pearl (shower walls + door wall east of the door); pink = accent (toilet + vanity wall) */
+panel(tileMats.focus, 0, -RD, GX, -RD);                          // vanity + toilet wall (pink)
+panel(tileMats.walls, GX, -RD, RW, -RD, 0, H, GX);               // shower back
+panel(tileMats.walls, RW, -RD, RW, 0);                            // shower end wall
+panel(tileMats.walls, RW, 0, DOOR[1], 0, 0, H, 0);               // door wall, shower to door
+panel(tileMats.walls, DOOR[1], 0, DOOR[0], 0, 84, H, RW - DOOR[1]); // over the door
+panel(MAT.paint, DOOR[0], 0, 0, 0);                               // door wall, toilet side (paint)
+panel(MAT.paint, 0, 0, 0, -RD);                                   // toilet-end wall (paint)
+{ const c = panel(MAT.ceiling, 0, 0, RW, 0); c.rotation.set(Math.PI/2, 0, 0); c.position.set(RW/2, H, -RD/2); c.geometry = new THREE.PlaneGeometry(RW, RD); }
+floorPlane(tileMats.floor, 0, GX, -RD, 0);
+floorPlane(tileMats.shFloor, GX, RW, -RD, 0, -.3);
+
+// door (closed) + casing
+box(DOOR[1] - DOOR[0] - 1, 83.5, 1.6, MAT.door, (DOOR[0] + DOOR[1])/2, 41.75, -.9);
+box(1.2, 2, 2.2, MAT.nickel, DOOR[1] - 4, 36, -2.2, .3);
+
+// vanity (floating) with two undermount sinks, faucets, mirrors
+const vx = (VAN[0] + VAN[1])/2, vw = VAN[1] - VAN[0];
+const vanBody = box(vw, 18, VD - 1, MAT.vanity, vx, VH - 1.5 - 9, -RD + (VD - 1)/2);
+box(vw - 1, .2, .2, MAT.dark, vx, VH - 1.5 - 9, -RD + VD - .9);                 // drawer reveal
+box(vw + .5, 1.5, VD + .5, MAT.quartz, vx, VH - .75, -RD + VD/2 + .25);
+const sinks = [VAN[0] + vw*.27, VAN[1] - vw*.27];
+for (const sx of sinks) {
+  const s = new THREE.Mesh(new THREE.CircleGeometry(1, 48), MAT.sink); s.scale.set(8.5, 6, 1); s.rotation.x = -Math.PI/2; s.position.set(sx, VH + .02, -RD + VD/2 + 1.2); scene.add(s);
+  const inner = new THREE.Mesh(new THREE.CircleGeometry(1, 48), std({ color: '#e9e9e7', roughness: .2 })); inner.scale.set(7.6, 5.2, 1); inner.rotation.x = -Math.PI/2; inner.position.set(sx, VH + .04, -RD + VD/2 + 1.2); scene.add(inner);
+  cyl(.6, .7, 9, MAT.nickel, sx, VH + 4.5, -RD + 3.5); const spout = box(1.1, 1.1, 5, MAT.nickel, sx, VH + 8.5, -RD + 5.5, .4);
+  for (const dx of [-4, 4]) { cyl(.9, .9, 1.4, MAT.nickel, sx + dx, VH + .7, -RD + 3.2); box(2.6, .5, .5, MAT.nickel, sx + dx, VH + 1.6, -RD + 3.2); }
+  box(24, 32, .8, MAT.mirror, sx, VH + 10 + 16, -RD + .5);
+  box(24.6, 32.6, .5, MAT.nickel, sx, VH + 10 + 16, -RD + .2);
+  box(.8, 7, .8, MAT.nickel, sx, VH + 47, -RD + 3); cyl(2.2, 2.2, .5, MAT.light, sx, VH + 47, -RD + 3.4).rotation.x = Math.PI/2;
+}
+// wall-hung toilet (TOTO RP) with flush plate
+{ const bowl = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), MAT.porcelain); bowl.scale.set(7.3, 6, 11); bowl.position.set(TOILET_X, 13, -RD + 11); bowl.castShadow = true; scene.add(bowl);
+  box(13, 9, 9, MAT.porcelain, TOILET_X, 13, -RD + 4.5, 2.5); box(14, 1.2, 21.5, MAT.porcelain, TOILET_X, 19.2, -RD + 11, .6);
+  box(9.5, 6.5, .4, MAT.nickel, TOILET_X, 40, -RD + .2, .2); }
+// shower: glass panel + door, drain, head, valve
+{ const gp = new THREE.Mesh(new THREE.PlaneGeometry(RD - 2, 76), MAT.glass); gp.rotation.y = Math.PI/2; gp.position.set(GX, 38, -RD/2 - 1); scene.add(gp);
+  box(.5, 76, .6, MAT.nickel, GX, 38, -RD + .3); box(.5, 76, .6, MAT.nickel, GX, 38, -1.3); box(.6, .6, RD - 2, MAT.nickel, GX, 76, -RD/2 - .5);
+  box(.8, 12, 1, MAT.nickel, GX + .9, 40, -22, .3); box(.4, 2.5, 1.5, MAT.nickel, GX, 64, -RD + 4); box(.4, 2.5, 1.5, MAT.nickel, GX, 14, -RD + 4);
+  const dr = new THREE.Mesh(new THREE.CircleGeometry(2.2, 32), MAT.nickel); dr.rotation.x = -Math.PI/2; dr.position.set((GX + RW)/2, -.2, -RD + 10); scene.add(dr);
+  cyl(.5, .5, 10, MAT.nickel, (GX + RW)/2, 82, -RD + 5).rotation.x = Math.PI/2; cyl(3.5, 3.5, .6, MAT.nickel, (GX + RW)/2, 82, -RD + 10);
+  cyl(3, 3, .5, MAT.nickel, (GX + RW)/2, 46, -RD + .4).rotation.x = Math.PI/2; box(.6, .6, 3, MAT.nickel, (GX + RW)/2, 46, -RD + 1.8);
+  box(10, 2, 3.5, MAT.nickel, RW - 2, 60, -18, .4); }
+// ceiling: fan grille + lights
+box(10, .4, 10, std({ color: '#f0f0ee', roughness: .6 }), 70, H - .2, -30);
+for (const [lx, lz] of [[50, -36], [90, -24], [116, -30]]) { cyl(1.8, 1.8, .3, MAT.light, lx, H - .15, lz); const pl = new THREE.PointLight('#FFE8C8', 1700, 260, 2); pl.position.set(lx, H - 6, lz); pl.castShadow = lx === 90; pl.shadow.mapSize.set(1024, 1024); pl.shadow.bias = -.002; scene.add(pl); }
+scene.add(new THREE.HemisphereLight('#ffffff', '#cfc9c0', .35));
+
+/* ---------- state ---------- */
+const S = { walls: ls.get('walls', 'pearl32'), focus: ls.get('focus', 'bardot'), vanity: ls.get('vanity', 'oak') };
+let custom = ls.get('custom', []);
+const allTiles = () => [...TILES, ...custom];
+const tileById = id => allTiles().find(t => t.id === id);
+function effFocus(){ const f = tileById(S.focus) || tileById('bardot'); return f.id === 'same' ? { ...tileById(S.walls), id: 'same', name: 'Same as walls (' + tileById(S.walls).name + ')' } : f; }
+function applyTile(mat, tile){
+  const P = tile.pat && PATTERNS[tile.pat];
+  const t = P ? patternTex(tile.pat) : photoTex(tile);
+  t.repeat.set(1 / (P ? P.patch[0] : (tile.inches || 12)), 1 / (P ? P.patch[1] : (tile.inches || 12)));
+  mat.map = t; mat.roughness = P ? P.mat.roughness : .25; mat.metalness = P ? (P.mat.metalness || 0) : 0; mat.needsUpdate = true;
+}
+function applyAll(){
+  if (!tileById(S.walls)) S.walls = 'pearl32'; if (!tileById(S.focus)) S.focus = 'bardot';
+  applyTile(tileMats.walls, tileById(S.walls)); applyTile(tileMats.focus, effFocus());
+  const v = VANITIES[S.vanity] || VANITIES.oak; MAT.vanity.color.set(v.color); MAT.vanity.roughness = v.rough;
+  ls.set('walls', S.walls); ls.set('focus', S.focus); ls.set('vanity', S.vanity); draw();
+}
+applyTile(tileMats.floor, { pat: 'pearlFloor' }); applyTile(tileMats.shFloor, { pat: 'pearl2x2' });
+
+/* ---------- look-around camera (position fixed at the star) ---------- */
+const look = { ...HOME, ...ls.get('look', {}) };
+function aim(){ const dir = new THREE.Vector3(Math.cos(look.pitch) * Math.cos(look.yaw), Math.sin(look.pitch), Math.cos(look.pitch) * Math.sin(look.yaw));
+  camera.position.set(STAR.x, STAR.y, STAR.z); camera.lookAt(camera.position.clone().add(dir)); camera.fov = screenFov(); camera.updateProjectionMatrix(); }
+// look.fov is the vertical lens of the 4:3 render frame; narrow (portrait) screens widen so they still show that frame's full width
+function screenFov(asp = camera.aspect){ const t = Math.tan(look.fov * Math.PI / 360) * (4/3); return asp >= 4/3 ? look.fov : Math.min(118, 2 * Math.atan(t / asp) * 180 / Math.PI); }
+let drag = null; const pts = new Map();
+renderer.domElement.addEventListener('pointerdown', e => { pts.set(e.pointerId, e); renderer.domElement.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, yaw: look.yaw, pitch: look.pitch, d: pinchD(), fov: look.fov }; $('hint').style.display = 'none'; });
+renderer.domElement.addEventListener('pointermove', e => { if (!drag) return; pts.set(e.pointerId, e);
+  if (pts.size >= 2) { const d = pinchD(); if (drag.d) look.fov = Math.min(95, Math.max(35, drag.fov * drag.d / d)); }
+  else { const k = look.fov / renderer.domElement.clientHeight * Math.PI / 180; look.yaw = drag.yaw - (e.clientX - drag.x) * k; look.pitch = Math.max(-1.1, Math.min(.9, drag.pitch + (e.clientY - drag.y) * k)); }
+  aim(); draw(); });
+const endDrag = e => { pts.delete(e.pointerId); if (!pts.size) { drag = null; ls.set('look', look); } else drag = { ...drag, d: pinchD(), fov: look.fov }; };
+renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
+renderer.domElement.addEventListener('wheel', e => { e.preventDefault(); look.fov = Math.min(95, Math.max(35, look.fov * (1 + e.deltaY * .001))); aim(); draw(); ls.set('look', look); }, { passive: false });
+function pinchD(){ const a = [...pts.values()]; return a.length < 2 ? 0 : Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY); }
+
+function resize(){ const w = wrap.clientWidth, hh = wrap.clientHeight; renderer.setSize(w, hh); camera.aspect = w / hh; camera.fov = screenFov(); camera.updateProjectionMatrix(); draw(); }
+let raf = 0; function draw(){ if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderer.render(scene, camera); }); }
+window.addEventListener('resize', resize);
+
+// capture a fixed 4:3 landscape frame from the star (independent of the phone's screen shape)
+function captureView(){
+  const w = 1600, hh = 1200, pr = renderer.getPixelRatio(), asp = camera.aspect, size = renderer.getSize(new THREE.Vector2());
+  renderer.setPixelRatio(1); renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.fov = look.fov; camera.updateProjectionMatrix();
+  renderer.render(scene, camera); const url = renderer.domElement.toDataURL('image/jpeg', .9);
+  renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); camera.aspect = asp; camera.fov = screenFov(); camera.updateProjectionMatrix(); renderer.render(scene, camera);
+  return url;
+}
+
+/* ---------- shared data (renders) ---------- */
+let store = { bathRenders: [] }, online = null;
+async function sync(){ try { const r = await fetch('/api/data', { cache: 'no-store' }); if (!r.ok) throw 0; const d = await r.json(); store.bathRenders = d.bathRenders || []; online = true; } catch { online = false; } renderPanel(); }
+let who = ls.get('who', '');
+
+/* ---------- photoreal ---------- */
+const tilePayload = t => ({ id: t.id, name: t.name, desc: t.desc, swatch: t.img ? '' : swatch(t), photo: t.photo || '' });
+let job = null, extraVal = '';
+async function startRender(body, label){
+  if (job) return toast('A render is already running');
+  job = { t0: Date.now(), status: 'starting', label, preview: body.image || (body.base ? fileUrl(body.base) : '') }; renderPanel(); openTab('render');
+  try {
+    const r = await fetch('/api/bath', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, by: who }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    for (;;) {
+      await new Promise(res => setTimeout(res, 4000));
+      if (Date.now() - job.t0 > 420000) throw new Error('This is taking too long. It may still show up in the gallery later.');
+      const q = await fetch('/api/bath?id=' + j.id, { cache: 'no-store' }); const k = await q.json().catch(() => ({}));
+      if (!q.ok) throw new Error(k.error || ('HTTP ' + q.status));
+      if (k.status === 'succeeded') { store.bathRenders = k.bathRenders; job = null; renderPanel(); viewRender(k.render); return; }
+      if (k.status === 'failed' || k.status === 'canceled') throw new Error(k.error || 'Render failed');
+      job.status = k.status; renderPanel();
+    }
+  } catch (e) { toast(e.message); job = null; renderPanel(); }
+}
+function renderFresh(){ const w = tileById(S.walls), f = effFocus();
+  startRender({ mode: 'fresh', image: captureView(), ar: '4:3', walls: tilePayload(w), focus: tilePayload(f), extra: extraVal }, `${w.name} + ${f.name}`); }
+function renderSwap(base, target){ const w = tileById(S.walls), f = effFocus();
+  // keep the other slot as it was in the base render so the record stays truthful
+  const keepW = base.walls && tileById(base.walls.id) || w, keepF = base.focus && (base.focus.id === 'same' ? f : tileById(base.focus.id)) || f;
+  const walls = target === 'walls' ? w : keepW, focus = target === 'focus' ? f : keepF;
+  closeDlg(); startRender({ mode: 'swap', base: base.path, target, walls: tilePayload(walls), focus: tilePayload(focus) }, (target === 'walls' ? 'Walls → ' + w.name : 'Accent → ' + f.name)); }
+
+/* ---------- viewer with before/after slider ---------- */
+const dlg = $('dlg');
+function closeDlg(){ dlg.classList.remove('show'); dlg.innerHTML = ''; }
+const rLabel = r => [r.walls && ('Walls: ' + r.walls.name), r.focus && ('Accent: ' + r.focus.name)].filter(Boolean).join(' · ');
+function viewRender(r, against){
+  const parent = against || (r.parent && store.bathRenders.find(x => x.path === r.parent));
+  dlg.innerHTML = '';
+  const top = h('div', { class: 'top' }, h('div', { class: 'grow' }, h('b', {}, rLabel(r) || 'Render'), h('div', { style: 'opacity:.75;font-size:11.5px' }, [r.mode === 'swap' ? 'tile swap' : 'from 3D view', r.by, new Date(r.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · '))), h('button', { class: 'x', on: closeDlg }, 'Close'));
+  const cmp = h('div', { id: 'cmp' }); const frame = h('div', { class: 'frame' }); const img = h('img', { src: fileUrl(r.path), alt: rLabel(r) }); frame.append(img); cmp.append(frame);
+  if (parent) { // drag the handle to compare with the render it was swapped from
+    const over = h('div', { class: 'over' }, h('img', { src: fileUrl(parent.path), alt: '' })), bar = h('div', { class: 'bar' }), knob = h('div', { class: 'knob' }, '⇆');
+    const tagL = h('span', { class: 'tag', style: 'left:8px' }, 'Before: ' + (r.target === 'walls' ? (parent.walls || {}).name : (parent.focus || {}).name)), tagR = h('span', { class: 'tag', style: 'right:8px' }, 'After: ' + (r.target === 'walls' ? (r.walls || {}).name : (r.focus || {}).name));
+    frame.append(over, bar, knob, tagL, tagR);
+    const set = f => { f = Math.max(0, Math.min(1, f)); over.style.clipPath = `inset(0 ${(1 - f) * 100}% 0 0)`; bar.style.left = f * 100 + '%'; knob.style.left = f * 100 + '%'; };
+    set(.5); let dn = false; const mv = e => { if (!dn) return; const b = frame.getBoundingClientRect(); set((e.clientX - b.left) / b.width); };
+    frame.addEventListener('pointerdown', e => { dn = true; frame.setPointerCapture(e.pointerId); mv(e); }); frame.addEventListener('pointermove', mv); frame.addEventListener('pointerup', () => dn = false);
+  }
+  const w = tileById(S.walls), f = effFocus();
+  const canW = !r.walls || r.walls.id !== w.id, canF = !r.focus || r.focus.id !== f.id;
+  const acts = h('div', { class: 'acts' },
+    h('button', { class: 'btn', disabled: !canF || !!job, on: () => renderSwap(r, 'focus') }, canF ? `Swap accent wall → ${f.name}` : 'Pick a different accent tile to swap'),
+    h('button', { class: 'btn', disabled: !canW || !!job, on: () => renderSwap(r, 'walls') }, canW ? `Swap Pearl walls → ${w.name}` : 'Pick a different wall tile to swap'),
+    h('a', { class: 'btn sec', href: fileUrl(r.path), target: '_blank', rel: 'noopener', style: 'text-align:center;text-decoration:none;flex:0 1 140px' }, 'Full size'));
+  dlg.append(top, cmp, acts, h('div', { style: 'color:rgba(255,255,255,.7);font-size:11px;margin-top:6px' }, 'Swap keeps this exact photo and changes only one tile, so the two are directly comparable. Pick the new tile in the Walls or Accent tab first.'));
+  dlg.classList.add('show');
+}
+
+/* ---------- custom tile from a product link ---------- */
+async function addCustom(slot, url, desc, inches){
+  if (!url && !desc) return toast('Paste a product link or describe the tile');
+  let title = '', image = '';
+  if (url) { toast('Reading the product page…'); try { const r = await fetch('/api/meta?url=' + encodeURIComponent(url)); const j = await r.json(); if (j.ok) { title = j.title || ''; image = j.image || ''; } else toast(j.reason === 'blocked' ? 'That site blocks reading; describe the tile instead.' : 'Could not read that page'); } catch { toast('Could not read that page'); } }
+  if (!image && !desc) return;
+  const t = { id: 'c-' + Date.now().toString(36), slot, name: (title || desc).slice(0, 48), note: 'Your link', pat: null, inches: +inches || 12,
+    img: image ? '/api/img?u=' + encodeURIComponent(image) : '', photo: image, desc: (desc || title) + (inches ? ` (shown at about ${inches}" per repeat)` : '') };
+  if (!t.img) { t.pat = slot === 'walls' ? 'pearl24' : 'bardotPorcelain'; t.swatchIn = 40; }
+  custom = [...custom, t]; ls.set('custom', custom); S[slot] = t.id; applyAll(); renderPanel();
+}
+
+/* ---------- UI ---------- */
+const sheet = $('sheet'); $('grab').onclick = () => sheet.classList.toggle('min');
+const TABS = [['walls', 'Pearl walls', '#3a6fe0'], ['focus', 'Accent wall', '#e04ad0'], ['vanity', 'Vanity'], ['render', '✨ Photoreal']];
+let tab = 'walls';
+function openTab(k){ tab = k; sheet.classList.remove('min'); renderPanel(); }
+TABS.forEach(([k, n, c]) => $('tabs').append(h('button', { class: 'tab', 'data-k': k, on: () => openTab(k) }, c ? h('i', { style: 'background:' + c }) : '', n)));
+const vb = $('views');
+vb.append(h('a', { class: 'vbtn', href: '/' }, '← Living room'), h('button', { class: 'vbtn', on: () => { Object.assign(look, HOME); ls.set('look', look); aim(); draw(); } }, '★ Reset view'), h('button', { class: 'vbtn hot', on: renderFresh }, '✨ Photoreal'));
+const panelEl = $('panel');
+function tileGrid(slot){
+  return h('div', { class: 'tiles' }, allTiles().filter(t => t.slot === slot).map(t => {
+    const src = t.id === 'same' ? swatch(tileById(S.walls), 200) : swatch(t, 200);
+    const b = h('button', { class: 'tile' + (S[slot] === t.id ? ' on' : '') }, h('img', { src, alt: '' }), h('b', {}, t.name), h('span', {}, t.note || ''));
+    b.onclick = () => { S[slot] = t.id; applyAll(); renderPanel(); }; return b; }));
+}
+function customForm(slot){
+  const u = h('input', { placeholder: 'Product link (Home Depot, F&D, TileBar…)', inputmode: 'url' }), d = h('input', { placeholder: 'Or describe it: e.g. “honed Calacatta Viola 1x4 herringbone”' }), s = h('input', { placeholder: 'Sheet / tile size in inches (optional)', inputmode: 'decimal' });
+  return h('div', {}, h('div', { class: 'lbl' }, 'Add another tile'), u, h('div', { style: 'height:6px' }), d, h('div', { style: 'height:6px' }), s, h('div', { style: 'height:8px' }),
+    h('button', { class: 'btn sec', on: () => addCustom(slot, u.value.trim(), d.value.trim(), s.value.trim()) }, 'Add tile'),
+    custom.some(t => t.slot === slot) ? h('button', { class: 'btn sec', style: 'margin-top:6px', on: () => { custom = custom.filter(t => t.slot !== slot); ls.set('custom', custom); applyAll(); renderPanel(); } }, 'Remove my added tiles') : '');
+}
+function renderPanel(){
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === tab));
+  panelEl.innerHTML = ''; const P = (...k) => panelEl.append(...k);
+  if (tab === 'walls') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Blue on the plan: all shower walls plus the door wall from the door to the shower.'), tileGrid('walls'), customForm('walls')); }
+  if (tab === 'focus') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Pink on the plan: the long wall behind the toilet and the double vanity, floor to ceiling.'), tileGrid('focus'), customForm('focus')); }
+  if (tab === 'vanity') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'The primary vanity isn’t chosen yet, so this is a placeholder to keep the tile read honest. GRAFF Harley faucets and Riva shower trim in polished nickel; TOTO wall-hung toilet.'),
+    h('div', { class: 'row', style: 'margin-top:8px' }, Object.entries(VANITIES).map(([k, v]) => h('button', { class: 'chip' + (S.vanity === k ? ' on' : ''), on: () => { S.vanity = k; applyAll(); renderPanel(); } }, v.name)))); }
+  if (tab === 'render') {
+    const w = tileById(S.walls), f = effFocus();
+    P(h('div', { class: 'card' }, h('img', { src: swatch(w, 200), alt: '', style: 'width:42px;height:42px;border-radius:6px' }), h('img', { src: swatch(f, 200), alt: '', style: 'width:42px;height:42px;border-radius:6px' }), h('div', { style: 'flex:1;font-size:12.5px;line-height:1.35' }, h('b', {}, w.name), h('br'), f.name)));
+    const ex = h('input', { placeholder: 'Optional: e.g. “evening light, towels on the bar”', maxlength: '300', value: extraVal }); ex.oninput = () => extraVal = ex.value;
+    const nm = h('input', { placeholder: 'Your name (shown on renders)', value: who }); nm.oninput = () => { who = nm.value.trim(); ls.set('who', who); };
+    P(ex, h('div', { style: 'height:6px' }), nm, h('div', { style: 'height:8px' }), h('button', { class: 'btn', disabled: !!job, on: renderFresh }, '✨ Render this view'),
+      h('div', { class: 'note' }, 'Sends the 3D view from the door plus drawings of both tiles to the image model (~30–60 s). To compare tiles fairly, render once, then open the render and use Swap: it changes only one wall in the same photo.'));
+    if (job) P(h('div', { class: 'card', style: 'margin-top:10px' }, job.preview ? h('img', { src: job.preview, alt: '', style: 'width:84px;border-radius:6px;opacity:.6' }) : '', h('div', { style: 'flex:1' }, h('b', {}, 'Rendering…'), h('div', { class: 'note', style: 'margin:2px 0 0' }, job.label + ' · ' + job.status + ' · ' + Math.round((Date.now() - job.t0) / 1000) + 's'))));
+    const rs = (store.bathRenders || []).slice().reverse();
+    P(h('div', { class: 'lbl' }, 'Renders' + (rs.length ? ' (' + rs.length + ')' : '')));
+    if (online === false) P(h('div', { class: 'note' }, 'Offline preview: renders need the live site.'));
+    else if (!rs.length) P(h('div', { class: 'note', style: 'margin-top:0' }, 'None yet.'));
+    else P(h('div', { class: 'gal' }, rs.map(r => { const b = h('button', {}, h('img', { src: fileUrl(r.path), alt: '', loading: 'lazy' }), h('div', {}, h('b', {}, (r.focus || {}).name || ''), h('br'), (r.walls || {}).name || '', r.mode === 'swap' ? ' · swap' : ''));
+      b.onclick = () => viewRender(r); return b; })));
+  }
+}
+setInterval(() => { if (job && tab === 'render') renderPanel(); }, 1000);
+
+aim(); resize(); applyAll(); renderPanel(); sync();
+$('loading').remove();
+window.__bath = { captureView, S, swatch, tileById, effFocus }; // for testing
+</script>
+</body>
+</html>
