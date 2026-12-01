@@ -131,8 +131,10 @@ Light and finish: ${R.light}, visible joint recess and natural variation in the 
       // second pass for fresh renders: re-shoot the first result as a real photograph without moving anything
       if (job.mode === 'fresh' && !job.done) {
         if (!job.polish) {
-          const p2 = await rep(`models/${MODEL}/predictions`, { method: 'POST', body: JSON.stringify({ input: { prompt: POLISH, image_input: [out], resolution: '2K', output_format: 'jpg', aspect_ratio: 'match_input_image' } }) }).catch(() => null);
+          let throttled = false;
+          const p2 = await rep(`models/${MODEL}/predictions`, { method: 'POST', body: JSON.stringify({ input: { prompt: POLISH, image_input: [out], resolution: '2K', output_format: 'jpg', aspect_ratio: 'match_input_image' } }) }).catch(e => { throttled = e.code === 429; return null; });
           if (p2) { job.polish = p2.id; await writeJson(JOB(id), job); return res.status(200).json({ status: 'refining' }); }
+          if (throttled && Date.now() - (job.t0 || (job.t0 = Date.now(), await writeJson(JOB(id), job), job.t0)) < 180000) return res.status(200).json({ status: 'refining' }); // Replicate rate limit: try again on the next poll
         } else {
           const p2 = await rep('predictions/' + job.polish).catch(() => null);
           if (p2 && !['succeeded', 'failed', 'canceled'].includes(p2.status)) return res.status(200).json({ status: 'refining' });
