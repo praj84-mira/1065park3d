@@ -120,9 +120,11 @@ function shade(hex, amt){ const c = new THREE.Color(hex), o = {}; c.getHSL(o); c
 // marble look inside a clip region: base wash, soft clouds, a few veins
 const seed = (...a) => rng(a.reduce((s, v) => (s * 131 + (v | 0) + 7919) >>> 0, 2166136261));
 const wrapI = (i, n) => ((i % n) + n) % n;
+let PLAIN = false; // capture mode: tile layout, grout and shape only — no drawn veining, so the image model paints real stone instead of copying ours
 function marble(x, r, box, o){
   const [bx, by, bw, bh] = box;
   if (!o.noBase) { x.fillStyle = shade(o.base, (r() - .5) * (o.tone || .04)); x.fillRect(bx, by, bw, bh); }
+  if (PLAIN) return;
   for (let i = 0; i < (o.clouds || 4); i++) { const cx = bx + r()*bw, cy = by + r()*bh, rr = Math.max(bw, bh) * (.25 + r()*.5);
     const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr); g.addColorStop(0, o.cloud || 'rgba(0,0,0,.035)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(bx, by, bw, bh); }
   const n = o.veins == null ? 3 : o.veins;
@@ -262,26 +264,27 @@ const TILES = [
 /* ---------- textures ---------- */
 const texCache = new Map();
 function patternCanvas(key){
-  const P = PATTERNS[key]; if (P._c) return P._c;
+  const P = PATTERNS[key], ck = PLAIN ? '_p' : '_c'; if (P[ck]) return P[ck];
   const c = document.createElement('canvas'); c.width = Math.round(P.patch[0] * P.ppi); c.height = Math.round(P.patch[1] * P.ppi);
-  const x = c.getContext('2d'); P.draw(x, c.width, c.height, P.ppi, rng(key.length * 977 + 13)); return (P._c = c);
+  const x = c.getContext('2d'); P.draw(x, c.width, c.height, P.ppi, rng(key.length * 977 + 13)); return (P[ck] = c);
 }
 function patternTex(key){
-  if (texCache.has(key)) return texCache.get(key);
+  const tk = key + (PLAIN ? ':plain' : ''); if (texCache.has(tk)) return texCache.get(tk);
   const t = new THREE.CanvasTexture(patternCanvas(key)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   if (PATTERNS[key].rot) { t.center.set(0, 0); t.rotation = PATTERNS[key].rot; }
-  texCache.set(key, t); return t;
+  texCache.set(tk, t); return t;
 }
 // swatch: the pattern tiled over `inches` of wall, as a JPEG data URL (also sent to the image model)
 const swatchCache = new Map();
-function swatch(tile, px = 512){
-  const key = tile.id + px; if (swatchCache.has(key)) return swatchCache.get(key);
+function swatch(tile, px = 512, layoutOnly = false){
+  const plain = !!(layoutOnly && tile.photo), key = tile.id + px + (plain ? 'p' : ''); if (swatchCache.has(key)) return swatchCache.get(key);
+  const was = PLAIN; PLAIN = plain;
   let url = '';
   if (tile.img) url = tile.img;
   else if (tile.pat) { const P = PATTERNS[tile.pat], src = patternCanvas(tile.pat), c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d');
     const s = px / tile.swatchIn / P.ppi, big = px / s * 2; x.save(); x.translate(px/2, px/2); if (P.rot) x.rotate(P.rot); x.scale(s, s);
     x.fillStyle = x.createPattern(src, 'repeat'); x.fillRect(-big, -big, 2*big, 2*big); x.restore(); url = c.toDataURL('image/jpeg', .88); }
-  swatchCache.set(key, url); return url;
+  PLAIN = was; swatchCache.set(key, url); return url;
 }
 function photoTex(tile){ // custom tile from a product photo
   if (texCache.has(tile.id)) return texCache.get(tile.id);
@@ -303,9 +306,9 @@ camera.position.set(STAR.x, STAR.y, STAR.z);
 
 const std = o => new THREE.MeshStandardMaterial(o);
 const VANITIES = {
+  white: { name: 'White', color: '#F3F1EC', rough: .35, desc: 'a floating flat-front white lacquer double vanity (matte white, no visible handles) with a white quartz top' },
   oak: { name: 'White oak', color: '#B89A74', rough: .6, desc: 'a floating rift-cut white oak double vanity with a white quartz top' },
   walnut: { name: 'Walnut', color: '#5A3D2B', rough: .5, desc: 'a floating walnut double vanity with a white quartz top' },
-  white: { name: 'White lacquer', color: '#F1EEE8', rough: .35, desc: 'a floating white lacquer double vanity with a white quartz top' },
   ink: { name: 'Ink blue', color: '#23314A', rough: .45, desc: 'a floating ink-blue painted double vanity with a white quartz top' },
 };
 const MAT = {
@@ -383,11 +386,13 @@ for (const sx of sinks) {
   box(10, 2, 3.5, MAT.nickel, RW - 2, 60, -18, .4); }
 // ceiling: fan grille + lights
 box(10, .4, 10, std({ color: '#f0f0ee', roughness: .6 }), 70, H - .2, -30);
-for (const [lx, lz] of [[50, -36], [90, -24], [116, -30]]) { cyl(1.8, 1.8, .3, MAT.light, lx, H - .15, lz); const pl = new THREE.PointLight('#FFE8C8', 1700, 260, 2); pl.position.set(lx, H - 6, lz); pl.castShadow = lx === 90; pl.shadow.mapSize.set(1024, 1024); pl.shadow.bias = -.002; scene.add(pl); }
-scene.add(new THREE.HemisphereLight('#ffffff', '#cfc9c0', .35));
+const lights = [];
+for (const [lx, lz] of [[50, -36], [90, -24], [116, -30]]) { cyl(1.8, 1.8, .3, MAT.light, lx, H - .15, lz); const pl = new THREE.PointLight('#FFE8C8', 1700, 260, 2); pl.position.set(lx, H - 6, lz); pl.castShadow = lx === 90; pl.shadow.mapSize.set(1024, 1024); pl.shadow.bias = -.002; scene.add(pl); lights.push(pl); }
+const hemi = new THREE.HemisphereLight('#ffffff', '#cfc9c0', .35); scene.add(hemi);
 
 /* ---------- state ---------- */
-const S = { walls: ls.get('walls', 'pearl32'), focus: ls.get('focus', 'bardot'), vanity: ls.get('vanity', 'oak') };
+if (!ls.get('v2', false)) { ls.set('vanity', 'white'); ls.set('v2', true); }
+const S = { walls: ls.get('walls', 'pearl32'), focus: ls.get('focus', 'bardot'), vanity: ls.get('vanity', 'white') };
 let custom = ls.get('custom', []);
 const allTiles = () => [...TILES, ...custom];
 const tileById = id => allTiles().find(t => t.id === id);
@@ -401,7 +406,7 @@ function applyTile(mat, tile){
 function applyAll(){
   if (!tileById(S.walls)) S.walls = 'pearl32'; if (!tileById(S.focus)) S.focus = 'bardot';
   applyTile(tileMats.walls, tileById(S.walls)); applyTile(tileMats.focus, effFocus());
-  const v = VANITIES[S.vanity] || VANITIES.oak; MAT.vanity.color.set(v.color); MAT.vanity.roughness = v.rough;
+  const v = VANITIES[S.vanity] || VANITIES.white; MAT.vanity.color.set(v.color); MAT.vanity.roughness = v.rough;
   ls.set('walls', S.walls); ls.set('focus', S.focus); ls.set('vanity', S.vanity); draw();
 }
 applyTile(tileMats.floor, { pat: 'pearlFloor' }); applyTile(tileMats.shFloor, { pat: 'pearl2x2' });
@@ -430,8 +435,12 @@ window.addEventListener('resize', resize);
 // capture a fixed 4:3 landscape frame from the star (independent of the phone's screen shape)
 function captureView(){
   const w = 1600, hh = 1200, pr = renderer.getPixelRatio(), asp = camera.aspect, size = renderer.getSize(new THREE.Vector2());
+  PLAIN = true; applyTile(tileMats.walls, tileById(S.walls)); applyTile(tileMats.focus, effFocus()); applyTile(tileMats.floor, { pat: 'pearlFloor' }); applyTile(tileMats.shFloor, { pat: 'pearl2x2' });
+  const li = lights.map(l => l.intensity); lights.forEach(l => l.intensity *= .45); hemi.intensity = .9; const em = MAT.light.emissiveIntensity; MAT.light.emissiveIntensity = .4;
   renderer.setPixelRatio(1); renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.fov = look.fov; camera.updateProjectionMatrix();
   renderer.render(scene, camera); const url = renderer.domElement.toDataURL('image/jpeg', .9);
+  PLAIN = false; applyTile(tileMats.walls, tileById(S.walls)); applyTile(tileMats.focus, effFocus()); applyTile(tileMats.floor, { pat: 'pearlFloor' }); applyTile(tileMats.shFloor, { pat: 'pearl2x2' });
+  lights.forEach((l, i) => l.intensity = li[i]); hemi.intensity = .35; MAT.light.emissiveIntensity = em;
   renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); camera.aspect = asp; camera.fov = screenFov(); camera.updateProjectionMatrix(); renderer.render(scene, camera);
   return url;
 }
@@ -442,7 +451,7 @@ async function sync(){ try { const r = await fetch('/api/data', { cache: 'no-sto
 let who = ls.get('who', '');
 
 /* ---------- photoreal ---------- */
-const tilePayload = t => ({ id: t.id, name: t.name, desc: t.desc, swatch: t.img ? '' : swatch(t), photo: t.photo || '' });
+const tilePayload = t => ({ id: t.id, name: t.name, desc: t.desc, swatch: t.img ? '' : swatch(t, 512, true), photo: t.photo || '' });
 let job = null, extraVal = '';
 async function startRender(body, label){
   if (job) return toast('A render is already running');
@@ -457,12 +466,12 @@ async function startRender(body, label){
       if (!q.ok) throw new Error(k.error || ('HTTP ' + q.status));
       if (k.status === 'succeeded') { store.bathRenders = k.bathRenders; job = null; renderPanel(); viewRender(k.render); return; }
       if (k.status === 'failed' || k.status === 'canceled') throw new Error(k.error || 'Render failed');
-      job.status = k.status; renderPanel();
+      job.status = k.status === 'refining' ? 'finishing as a photo' : k.status; renderPanel();
     }
   } catch (e) { toast(e.message); job = null; renderPanel(); }
 }
 function renderFresh(){ const w = tileById(S.walls), f = effFocus();
-  startRender({ mode: 'fresh', image: captureView(), ar: '4:3', walls: tilePayload(w), focus: tilePayload(f), extra: extraVal }, `${w.name} + ${f.name}`); }
+  startRender({ mode: 'fresh', image: captureView(), ar: '4:3', vanity: (VANITIES[S.vanity] || VANITIES.white).desc, walls: tilePayload(w), focus: tilePayload(f), extra: extraVal }, `${w.name} + ${f.name}`); }
 function renderSwap(base, target){ const w = tileById(S.walls), f = effFocus();
   // keep the other slot as it was in the base render so the record stays truthful
   const keepW = base.walls && tileById(base.walls.id) || w, keepF = base.focus && (base.focus.id === 'same' ? f : tileById(base.focus.id)) || f;
@@ -534,7 +543,7 @@ function renderPanel(){
   panelEl.innerHTML = ''; const P = (...k) => panelEl.append(...k);
   if (tab === 'walls') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Blue on the plan: all shower walls plus the door wall from the door to the shower.'), tileGrid('walls'), customForm('walls')); }
   if (tab === 'focus') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Pink on the plan: the long wall behind the toilet and the double vanity, floor to ceiling.'), tileGrid('focus'), customForm('focus')); }
-  if (tab === 'vanity') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'The primary vanity isn’t chosen yet, so this is a placeholder to keep the tile read honest. GRAFF Harley faucets and Riva shower trim in polished nickel; TOTO wall-hung toilet.'),
+  if (tab === 'vanity') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'The primary vanity isn’t chosen yet; white is the default. GRAFF Harley faucets and Riva shower trim in polished nickel; TOTO wall-hung toilet.'),
     h('div', { class: 'row', style: 'margin-top:8px' }, Object.entries(VANITIES).map(([k, v]) => h('button', { class: 'chip' + (S.vanity === k ? ' on' : ''), on: () => { S.vanity = k; applyAll(); renderPanel(); } }, v.name)))); }
   if (tab === 'render') {
     const w = tileById(S.walls), f = effFocus();

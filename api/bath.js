@@ -10,6 +10,9 @@ import { UA, safeUrl } from './_net.js';
 
 const MAX_BODY = 4.2e6;
 const JOB = id => `lr13ab/jobs/bath-${id}.json`;
+const POLISH = `Image 1 is a picture of a bathroom. Make it indistinguishable from a real, unretouched photograph taken by an interiors photographer with a full-frame camera and a 20mm lens.
+Keep the camera, framing, layout and every object exactly where they are. Keep every tile exactly as it is: pattern, piece shape, size, colour, veining, grout width and grout colour, and where each tile starts and stops. Keep the vanity colour, mirrors, toilet, fixtures and glass.
+Change only how real it looks: true material response (satin porcelain with soft broad reflections, polished tile with crisp highlights, clear glass with faint reflections and a slight green edge, polished nickel), physically correct soft light with gentle falloff into corners and soft contact shadows, real grout recess and slight natural variation tile to tile, natural white balance, a touch of sensor grain. Remove any CG look, glowing hotspots, plastic sheen or over-smooth surfaces. No text, no people.`;
 
 const ROOM = `The room: primary bathroom of a pre-war Park Avenue apartment in New York, about 10'-10" wide and 5'-0" deep, 8'-0" ceiling.
 Left wall (the long wall facing the door): a toilet at the far left, then a 5'-5" double vanity with two undermount sinks, a mirror over each sink.
@@ -38,9 +41,10 @@ async function photoData(u) {
 // images for one tile: the pattern swatch, plus the product photo when one was given
 async function tileImages(t, label, list) {
   const lines = [];
-  if (t.swatch) { list.push(t.swatch); lines.push(`Image ${list.length} is a flat drawing of the ${label} pattern (layout, shape, scale and colour; it is a diagram, not a photo).`); }
   const p = t.photo ? await photoData(t.photo) : null;
-  if (p) { list.push(p); lines.push(`Image ${list.length} is the manufacturer's photo of the ${label}; match its real colour, veining, sheen and texture.`); }
+  if (p) { list.push(p); lines.push(`Image ${list.length} is the manufacturer's photo of the ${label}. This is what it really looks like: copy its exact colour, veining, sheen and texture.`); }
+  if (t.swatch) { list.push(t.swatch); lines.push(p ? `Image ${list.length} is a flat line diagram of the ${label} layout (tile size, grout grid, piece shape) only; take colour and veining from the photo, not from the diagram.`
+    : `Image ${list.length} is a flat computer drawing of the ${label} pattern (layout, piece shape, scale and colour). Reproduce it as the real material, never as a flat printed texture.`); }
   return lines;
 }
 
@@ -76,15 +80,17 @@ Keep everything else in image 1 exactly as it is: camera, framing, the other til
         images.push(img);
         const wl = await tileImages(walls, 'shower-wall tile', images);
         const fl = await tileImages(focus, 'accent-wall tile', images);
-        prompt = `Turn image 1 into a photorealistic interior photograph, as if shot for Architectural Digest with a wide lens from the bathroom doorway.
-Image 1 is a 3D model and the SOURCE OF TRUTH for geometry: keep the exact camera position, lens and framing; keep every wall, the vanity, sinks, mirrors, toilet, shower glass, drain and fixtures exactly where and how large they are in image 1. Do not add windows, niches, benches, doors, towels on hooks or fixtures that are not in image 1.
+        const vanity = clean(b.vanity, 200) || 'a floating flat-front white lacquer double vanity with a white quartz top';
+        prompt = `Create a real photograph of this bathroom, shot for Architectural Digest by an interiors photographer on a full-frame camera with a 20mm lens from the doorway.
+Image 1 is a rough grey 3D blockout. Use it ONLY for the camera position, framing and the layout: where each wall, the vanity, sinks, mirrors, toilet, shower glass and fixtures are and how big they are. Do NOT copy its look: its flat colours, plastic shading, lighting and simplified textures are placeholders. Every surface must be re-made as real material photographed in real light. Do not add windows, niches, benches, doors or fixtures that are not in image 1.
 ${ROOM}
-The tile is the point of this picture. Reproduce each tile exactly: size, layout, grout width and colour, finish and pattern, at correct real-world scale, following the wall planes in perspective.
+Tile is the point of this photo. Get each tile right in size, layout, grout width and colour, finish and pattern, at true real-world scale, following the wall planes in perspective.
 1) ${ZONES.walls[0].toUpperCase() + ZONES.walls.slice(1)}: ${walls.desc}
 2) ${ZONES.focus[0].toUpperCase() + ZONES.focus.slice(1)}: ${focus.desc}
-3) Bathroom floor: Daltile Pearl Arabesque 12x24 porcelain, satin, light grey grout. Shower floor: the same marble-look in a 2x2 matte mosaic.
+3) Bathroom floor: Daltile Pearl Arabesque 12x24 porcelain, satin, light grey grout. Shower floor: the same marble look in a 2x2 matte mosaic.
 ${[...wl, ...fl].join('\n')}
-Vanity, mirrors and fixtures: keep the colours shown in image 1, with simple polished-nickel faucets and shower trim. Soft, even, believable light from the ceiling; realistic reflections in the glass, mirrors and tile; crisp detail. No people, no text, no watermark.${extra ? '\nAdditional direction from the owner: ' + extra : ''}`;
+Vanity: ${vanity}. Wall-hung white toilet with a concealed tank and a small flush plate. GRAFF polished-nickel widespread faucets, polished-nickel shower trim and glass hardware, frameless clear glass. Mirrors reflect the opposite side of the room.
+Light and finish: soft, natural light from recessed ceiling lights and a warm fill, gentle falloff into corners, soft contact shadows under the floating vanity, realistic reflections in the glass, mirrors and polished tile, visible grout recess and tiny natural variation between tiles. It must read as an unretouched photograph, not a 3D render: no CG glow, no plastic sheen, no over-smooth surfaces. No people, no text, no watermark.${extra ? '\nAdditional direction from the owner: ' + extra : ''}`;
       }
 
       await bumpCount();
@@ -101,12 +107,23 @@ Vanity, mirrors and fixtures: keep the colours shown in image 1, with simple pol
       const p = await rep('predictions/' + id);
       if (p.status === 'failed' || p.status === 'canceled') return res.status(200).json({ status: p.status, error: p.error || 'Render failed' });
       if (p.status !== 'succeeded') return res.status(200).json({ status: p.status });
+      let out = Array.isArray(p.output) ? p.output[0] : p.output;
+      const job = (await readJson(JOB(id))) || {};
+      // second pass for fresh renders: re-shoot the first result as a real photograph without moving anything
+      if (job.mode === 'fresh' && !job.done) {
+        if (!job.polish) {
+          const p2 = await rep(`models/${MODEL}/predictions`, { method: 'POST', body: JSON.stringify({ input: { prompt: POLISH, image_input: [out], resolution: '2K', output_format: 'jpg', aspect_ratio: 'match_input_image' } }) }).catch(() => null);
+          if (p2) { job.polish = p2.id; await writeJson(JOB(id), job); return res.status(200).json({ status: 'refining' }); }
+        } else {
+          const p2 = await rep('predictions/' + job.polish).catch(() => null);
+          if (p2 && !['succeeded', 'failed', 'canceled'].includes(p2.status)) return res.status(200).json({ status: 'refining' });
+          if (p2 && p2.status === 'succeeded') out = Array.isArray(p2.output) ? p2.output[0] : p2.output; // otherwise keep the first pass
+        }
+      }
       const d = await read();
       let r = d.bathRenders.find(x => x.id === id);
       if (!r) {
-        const job = (await readJson(JOB(id))) || {};
-        const url = Array.isArray(p.output) ? p.output[0] : p.output;
-        const img = await fetch(url); if (!img.ok) throw new Error('Could not fetch render output');
+        const img = await fetch(out); if (!img.ok) throw new Error('Could not fetch render output');
         const path = `lr13ab/files/b${id}.jpg`;
         await put(path, Buffer.from(await img.arrayBuffer()), { access: 'private', contentType: 'image/jpeg', addRandomSuffix: false, allowOverwrite: true });
         r = { id, path, at: Date.now(), mode: job.mode || 'fresh', target: job.target || null, parent: job.parent || null, walls: job.walls || null, focus: job.focus || null, by: job.by || '' };
