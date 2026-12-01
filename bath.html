@@ -95,6 +95,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
+const ROOM_ID = 'primary';
 /* ---------- plan (inches). x east from the toilet-end wall, z = -(distance north of the door wall), y up ---------- */
 const RW = 130;      // 10'-10" toilet wall to shower end wall
 const RD = 60;       // 5'-0" door wall to vanity wall
@@ -140,7 +141,7 @@ function marble(x, r, box, o){
 }
 function clipRect(x, rx, ry, rw, rh, fn){ x.save(); x.beginPath(); x.rect(rx, ry, rw, rh); x.clip(); fn(); x.restore(); }
 function gridTiles(tw, th, cols, rows, grout, o, offset = 0){
-  return (x, W, Hh, ppi, r) => { x.fillStyle = grout; x.fillRect(0, 0, W, Hh); const g = Math.max(1, o.g * ppi);
+  return (x, W, Hh, ppi, r) => { x.fillStyle = PLAIN ? shade(grout, -.3) : grout; x.fillRect(0, 0, W, Hh); const g = Math.max(PLAIN ? 2.5 : 1, o.g * ppi);
     for (let j = 0; j < rows; j++) for (let i = -1; i <= cols; i++) { const sx = (i + (j * offset) % 1) * tw * ppi, sy = j * th * ppi;
       const tr = seed(o.seed || 1, wrapI(i, cols), j); clipRect(x, sx + g/2, sy + g/2, tw*ppi - g, th*ppi - g, () => marble(x, tr, [sx, sy, tw*ppi, th*ppi], { ...o, veinW: (o.veinW || 1) * ppi * .1 })); } };
 }
@@ -226,11 +227,11 @@ const PATTERNS = {
 const TILES = [
   // shower walls + door wall
   { id: 'pearl32', slot: 'walls', name: 'Pearl Arabesque 32×32 satin', note: 'Daltile MA72 · the plan · ~$12.80/sf', pat: 'pearl32', swatchIn: 66, photo: 'https://s7d9.scene7.com/is/image/daltile/DAL_MA72_32x32_PearlArabseque_POL_Silo_04?$PRODUCTIMAGE$',
-    desc: 'Daltile Marble Attaché Lavish Pearl Arabesque (MA72) porcelain, large-format 32"x32" square tiles in a straight stack grid, satin finish (soft sheen, not mirror-glossy), white ground with soft grey arabesque marble veining that varies a lot from tile to tile (V4), thin 1/8" light grey grout lines.' },
+    desc: 'Daltile Marble Attaché Lavish Pearl Arabesque (MA72) porcelain, very large 32"x32" square tiles (2 ft 8 in each side) in a straight stack grid: exactly three tiles from floor to ceiling, about two across the 5-foot shower end wall and one across the 28" shower back, so only a few widely spaced grout lines show; never smaller tiles or rectangles. Satin finish (soft sheen, not mirror-glossy), white ground with soft grey arabesque marble veining that varies a lot from tile to tile (V4), thin 1/8" light grey grout lines.' },
   { id: 'pearl2448', slot: 'walls', name: 'Pearl Arabesque 24×48 polished', note: 'MA72 · ~$9.18/sf', pat: 'pearl2448', swatchIn: 98, photo: 'https://s7d9.scene7.com/is/image/daltile/DAL_MA72_12x24_PearlArabesque_4up?$TRIMTHUMBNAIL$',
-    desc: 'Daltile Marble Attaché Lavish Pearl Arabesque (MA72) porcelain, large-format 24"x48" tiles laid horizontally in a straight stack, polished (glossy, reflective), white ground with soft grey arabesque marble veining that varies tile to tile, thin 1/8" light grey grout.' },
+    desc: 'Daltile Marble Attaché Lavish Pearl Arabesque (MA72) porcelain, large-format 24"x48" tiles (2 ft x 4 ft) laid horizontally in a straight stack, four rows floor to ceiling, polished (glossy, reflective), white ground with soft grey arabesque marble veining that varies tile to tile, thin 1/8" light grey grout.' },
   { id: 'pearl24', slot: 'walls', name: 'Pearl Arabesque 24×24 satin', note: 'MA72 · price TBD', pat: 'pearl24', swatchIn: 50, photo: 'https://s7d9.scene7.com/is/image/daltile/DAL_MA72_24x24_PearlArabesque_grid?$TRIMTHUMBNAIL$',
-    desc: 'Daltile Marble Attaché Lavish Pearl Arabesque (MA72) porcelain, 24"x24" square tiles in a straight stack grid, satin finish, white ground with soft grey arabesque marble veining, thin 1/8" light grey grout.' },
+    desc: 'Daltile Marble Attaché Lavish Pearl Arabesque (MA72) porcelain, 24"x24" square tiles (2 ft each side) in a straight stack grid, four rows floor to ceiling, satin finish, white ground with soft grey arabesque marble veining, thin 1/8" light grey grout.' },
   { id: 'pearlChevron', slot: 'walls', name: 'Pearl Arabesque chevron mosaic', note: 'MA72 2×5 chevron · the sample', pat: 'pearlChevron', swatchIn: 10,
     desc: 'Daltile Pearl Arabesque (MA72) 2x5 chevron mosaic, polished, small marble-look porcelain pieces forming vertical chevron columns, white with soft grey veining, light grey grout.' },
   { id: 'calacatta', slot: 'walls', name: 'Calacatta slab look', note: 'Porcelain slab · ~$3–10/sf', pat: 'calacatta', swatchIn: 60,
@@ -447,7 +448,7 @@ function captureView(){
 
 /* ---------- shared data (renders) ---------- */
 let store = { bathRenders: [] }, online = null;
-async function sync(){ try { const r = await fetch('/api/data', { cache: 'no-store' }); if (!r.ok) throw 0; const d = await r.json(); store.bathRenders = d.bathRenders || []; online = true; } catch { online = false; } renderPanel(); }
+async function sync(){ try { const r = await fetch('/api/data', { cache: 'no-store' }); if (!r.ok) throw 0; const d = await r.json(); store.bathRenders = (d.bathRenders || []).filter(x => (x.room || 'primary') === ROOM_ID); online = true; } catch { online = false; } renderPanel(); }
 let who = ls.get('who', '');
 
 /* ---------- photoreal ---------- */
@@ -457,14 +458,14 @@ async function startRender(body, label){
   if (job) return toast('A render is already running');
   job = { t0: Date.now(), status: 'starting', label, preview: body.image || (body.base ? fileUrl(body.base) : '') }; renderPanel(); openTab('render');
   try {
-    const r = await fetch('/api/bath', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, by: who }) });
+    const r = await fetch('/api/bath', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, room: ROOM_ID, by: who }) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
     for (;;) {
       await new Promise(res => setTimeout(res, 4000));
       if (Date.now() - job.t0 > 420000) throw new Error('This is taking too long. It may still show up in the gallery later.');
       const q = await fetch('/api/bath?id=' + j.id, { cache: 'no-store' }); const k = await q.json().catch(() => ({}));
       if (!q.ok) throw new Error(k.error || ('HTTP ' + q.status));
-      if (k.status === 'succeeded') { store.bathRenders = k.bathRenders; job = null; renderPanel(); viewRender(k.render); return; }
+      if (k.status === 'succeeded') { store.bathRenders = (k.bathRenders || []).filter(x => (x.room || 'primary') === ROOM_ID); job = null; renderPanel(); viewRender(k.render); return; }
       if (k.status === 'failed' || k.status === 'canceled') throw new Error(k.error || 'Render failed');
       job.status = k.status === 'refining' ? 'finishing as a photo' : k.status; renderPanel();
     }
@@ -524,7 +525,7 @@ let tab = 'walls';
 function openTab(k){ tab = k; sheet.classList.remove('min'); renderPanel(); }
 TABS.forEach(([k, n, c]) => $('tabs').append(h('button', { class: 'tab', 'data-k': k, on: () => openTab(k) }, c ? h('i', { style: 'background:' + c }) : '', n)));
 const vb = $('views');
-vb.append(h('a', { class: 'vbtn', href: '/' }, '← Living room'), h('button', { class: 'vbtn', on: () => { Object.assign(look, HOME); ls.set('look', look); aim(); draw(); } }, '★ Reset view'), h('button', { class: 'vbtn hot', on: renderFresh }, '✨ Photoreal'));
+vb.append(h('a', { class: 'vbtn', href: '/' }, '← Living room'), h('a', { class: 'vbtn', href: '/powder.html' }, 'Powder room'), h('button', { class: 'vbtn', on: () => { Object.assign(look, HOME); ls.set('look', look); aim(); draw(); } }, '★ Reset view'), h('button', { class: 'vbtn hot', on: renderFresh }, '✨ Photoreal'));
 const panelEl = $('panel');
 function tileGrid(slot){
   return h('div', { class: 'tiles' }, allTiles().filter(t => t.slot === slot).map(t => {

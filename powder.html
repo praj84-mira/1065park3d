@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Powder Room 13AB — Finish Views</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1f1d1a;--muted:#77706a;--line:#e4ded5;--bg:#faf8f4;--accent:#8a5a35;--chip:#f1ece4}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#d9d6d0;font-family:Inter,system-ui,sans-serif;color:var(--ink)}
+#wrap{position:fixed;inset:0}
+#wrap canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+header{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 8px;pointer-events:none;background:linear-gradient(rgba(250,248,244,.92),rgba(250,248,244,0))}
+header h1{margin:0;font-family:"Cormorant Garamond",serif;font-weight:600;font-size:22px}
+header .sub{font-size:11px;color:var(--muted);margin-top:1px}
+#views{display:flex;gap:6px;margin-top:8px;overflow-x:auto;pointer-events:auto;scrollbar-width:none}
+.vbtn{flex:none;border:1px solid var(--line);background:rgba(255,255,255,.88);border-radius:16px;padding:6px 11px;font:500 12px Inter,sans-serif;color:var(--ink);cursor:pointer;text-decoration:none}
+.vbtn.hot{background:#8A5A2E;color:#fff;border-color:#8A5A2E}
+#sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-top-left-radius:16px;border-top-right-radius:16px;box-shadow:0 -6px 24px rgba(0,0,0,.12);display:flex;flex-direction:column;max-height:46vh;padding-bottom:env(safe-area-inset-bottom);transition:max-height .25s}
+#sheet.min{max-height:calc(92px + env(safe-area-inset-bottom))}
+#grab{height:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+#grab span{width:38px;height:4px;border-radius:2px;background:#cfc8bd}
+#tabs{display:flex;gap:4px;overflow-x:auto;padding:0 10px 8px;flex:none;scrollbar-width:none}
+.tab{flex:none;border:0;background:transparent;font:500 13px Inter,sans-serif;color:var(--muted);padding:7px 10px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.tab.on{background:var(--ink);color:#fff}
+.tab i{width:10px;height:10px;border-radius:2px;display:inline-block}
+#panel{overflow-y:auto;padding:4px 14px 16px;flex:1}
+#sheet.min #panel{display:none}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:12px 0 7px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.tile{border:1px solid var(--line);background:#fff;border-radius:12px;padding:6px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.tile.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.tile img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;background:#eee}
+.tile b{display:block;font-size:12px;font-weight:600;margin-top:5px;line-height:1.2}
+.tile span{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.25}
+.row{display:flex;flex-wrap:wrap;gap:7px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:18px;padding:7px 12px;font:500 13px Inter,sans-serif;color:var(--ink);cursor:pointer}
+.chip.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.btn{border:0;background:var(--accent);color:#fff;font:600 14px Inter,sans-serif;border-radius:12px;padding:11px 14px;cursor:pointer;width:100%}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.note{font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:10px}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:14px Inter,sans-serif;background:#fff;color:var(--ink)}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.gal button{border:1px solid var(--line);background:#fff;border-radius:10px;padding:0;overflow:hidden;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.gal img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.gal div{padding:5px 7px;font-size:10.5px;line-height:1.3;color:var(--muted)}
+.gal div b{color:var(--ink);font-weight:600}
+.card{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+#dlg{position:absolute;inset:0;background:rgba(20,18,16,.82);display:none;flex-direction:column;z-index:10;padding:calc(env(safe-area-inset-top) + 10px) 10px calc(env(safe-area-inset-bottom) + 10px)}
+#dlg.show{display:flex}
+#dlg .top{display:flex;align-items:center;gap:8px;color:#fff;font-size:13px;margin-bottom:8px}
+#dlg .top .grow{flex:1;min-width:0;line-height:1.35}
+#dlg .x{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:10px;padding:8px 12px;font:600 13px Inter,sans-serif;cursor:pointer}
+#cmp{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;user-select:none;touch-action:none}
+#cmp .frame{position:relative;max-width:100%;max-height:100%}
+#cmp img{display:block;max-width:100%;max-height:calc(100vh - 230px);border-radius:8px}
+#cmp .over{position:absolute;inset:0;overflow:hidden;border-radius:8px}
+#cmp .over img{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
+#cmp .bar{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.5)}
+#cmp .knob{position:absolute;top:50%;width:34px;height:34px;margin:-17px 0 0 -16px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font-size:13px;color:#333}
+#cmp .tag{position:absolute;bottom:8px;font-size:11px;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:3px 7px}
+#dlg .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#dlg .acts .btn{width:auto;flex:1 1 200px}
+#toast{position:absolute;left:50%;top:84px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:9px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+#hint{position:absolute;left:50%;transform:translateX(-50%);top:108px;font-size:11px;color:var(--muted);background:rgba(255,255,255,.8);border-radius:10px;padding:4px 9px;pointer-events:none}
+#loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:"Cormorant Garamond",serif;font-size:22px;color:var(--muted)}
+@media (min-width:900px){
+ #sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:16px;max-height:calc(100vh - 140px)}
+ #sheet.min{max-height:92px}
+}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="wrap">
+ <div id="loading">Building the powder room…</div>
+ <header>
+  <h1>Powder Room · 13AB</h1>
+  <div class="sub">Standing inside the door, looking at the vanity corner · finishes to scale, room approximate</div>
+  <div id="views"></div>
+ </header>
+ <div id="hint">Drag to look around · pinch or scroll to zoom</div>
+ <div id="sheet"><div id="grab"><span></span></div><div id="tabs"></div><div id="panel"></div></div>
+ <div id="dlg"></div>
+ <div id="toast"></div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const ROOM_ID = 'powder';
+/* ---------- plan (inches). x east from the mural wall, z = -(distance north of the stone wall), y up ---------- */
+const MW = 81;        // stone (fixture) wall length, mural wall to the jog
+const RD = 70;        // 5'-9 3/4" mural wall
+const EX = 125;       // east wall with the door (vestibule)
+const JZ = -23;       // jog: the vestibule's south wall
+const H = 96;         // ceiling (assumed 8'-0")
+const TOILET_X = 19, VAN = [44, 80];
+const STAR = { x: 76, y: 63, z: -62 };
+const HOME = { yaw: 2.3, pitch: -0.16, fov: 72 };
+
+/* ---------- small helpers ---------- */
+const $ = id => document.getElementById(id);
+function h(tag, attrs = {}, ...kids){ const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'on') e.onclick = v; else if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v === true ? '' : v); } kids.flat().forEach(k => k != null && e.append(k)); return e; }
+let toastT; function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+const fileUrl = p => '/api/file?p=' + encodeURIComponent(p);
+const ls = { get(k, d){ try { const v = localStorage.getItem('powder13ab-' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v){ try { localStorage.setItem('powder13ab-' + k, JSON.stringify(v)); } catch {} } };
+function rng(seed){ let s = seed >>> 0 || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+const mix = (a, b, t) => { const A = new THREE.Color(a), B = new THREE.Color(b); return '#' + A.lerp(B, t).getHexString(); };
+function shade(hex, amt){ const c = new THREE.Color(hex), o = {}; c.getHSL(o); c.setHSL(o.h, o.s, Math.min(1, Math.max(0, o.l + amt))); return '#' + c.getHexString(); }
+
+/* ---------- procedural tile drawing (every pattern is a seamless patch, in inches) ---------- */
+// marble look inside a clip region: base wash, soft clouds, a few veins
+const seed = (...a) => rng(a.reduce((s, v) => (s * 131 + (v | 0) + 7919) >>> 0, 2166136261));
+const wrapI = (i, n) => ((i % n) + n) % n;
+let PLAIN = false; // capture mode: tile layout, grout and shape only — no drawn veining, so the image model paints real stone instead of copying ours
+function marble(x, r, box, o){
+  const [bx, by, bw, bh] = box;
+  if (!o.noBase) { x.fillStyle = shade(o.base, (r() - .5) * (o.tone || .04)); x.fillRect(bx, by, bw, bh); }
+  if (PLAIN) return;
+  for (let i = 0; i < (o.clouds || 4); i++) { const cx = bx + r()*bw, cy = by + r()*bh, rr = Math.max(bw, bh) * (.25 + r()*.5);
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, rr); g.addColorStop(0, o.cloud || 'rgba(0,0,0,.035)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(bx, by, bw, bh); }
+  const n = o.veins == null ? 3 : o.veins;
+  for (let i = 0; i < n; i++) {
+    const a = (o.angle ?? .6) + (r() - .5) * 1.4, len = Math.max(bw, bh) * 1.6, cx = bx + r()*bw, cy = by + r()*bh;
+    const x0 = cx - Math.cos(a)*len/2, y0 = cy - Math.sin(a)*len/2, x1 = cx + Math.cos(a)*len/2, y1 = cy + Math.sin(a)*len/2;
+    x.filter = o.soft ? `blur(${o.soft}px)` : 'none'; x.strokeStyle = o.vein; x.globalAlpha = (o.veinA || .5) * (.4 + r()*.6); x.lineWidth = (o.veinW || 1.2) * (.4 + r()*1.4);
+    x.beginPath(); x.moveTo(x0, y0);
+    x.bezierCurveTo(x0 + (x1-x0)*.33 + (r()-.5)*bw*.6, y0 + (y1-y0)*.33 + (r()-.5)*bh*.6, x0 + (x1-x0)*.66 + (r()-.5)*bw*.6, y0 + (y1-y0)*.66 + (r()-.5)*bh*.6, x1, y1); x.stroke();
+    if (r() < .6) { x.lineWidth *= .4; x.globalAlpha *= .7; x.beginPath(); x.moveTo(cx, cy); x.quadraticCurveTo(cx + (r()-.5)*bw*.5, cy + (r()-.5)*bh*.5, cx + (r()-.5)*bw, cy + (r()-.5)*bh); x.stroke(); }
+    x.globalAlpha = 1; x.filter = 'none';
+  }
+}
+function clipRect(x, rx, ry, rw, rh, fn){ x.save(); x.beginPath(); x.rect(rx, ry, rw, rh); x.clip(); fn(); x.restore(); }
+function gridTiles(tw, th, cols, rows, grout, o, offset = 0){
+  return (x, W, Hh, ppi, r) => { x.fillStyle = PLAIN ? shade(grout, -.3) : grout; x.fillRect(0, 0, W, Hh); const g = Math.max(PLAIN ? 2.5 : 1, o.g * ppi);
+    for (let j = 0; j < rows; j++) for (let i = -1; i <= cols; i++) { const sx = (i + (j * offset) % 1) * tw * ppi, sy = j * th * ppi;
+      const tr = seed(o.seed || 1, wrapI(i, cols), j); clipRect(x, sx + g/2, sy + g/2, tw*ppi - g, th*ppi - g, () => marble(x, tr, [sx, sy, tw*ppi, th*ppi], { ...o, veinW: (o.veinW || 1) * ppi * .1 })); } };
+}
+const PEARL = { base: '#EDEBE7', vein: '#86817B', veinA: .5, veins: 6, veinW: 2.6, soft: 1.2, clouds: 7, cloud: 'rgba(120,115,110,.08)', angle: .9, tone: .035, g: .125 };
+
+function fishScale(o){ // fan-shaped scallops, rows offset by half a piece; patch = 2 pieces x 2 rows
+  return (x, W, Hh, ppi) => { const sw = o.w * ppi, ph = o.pitch * ppi, rad = sw / 2, g = Math.max(1.2, o.g * ppi), cols = Math.round(W / sw), rows = Math.round(Hh / ph);
+    x.fillStyle = o.grout; x.fillRect(0, 0, W, Hh);
+    for (let j = rows + 2; j >= -3; j--) for (let i = -1; i <= cols; i++) { // upper rows overlap lower ones, so their round bottoms show
+      const r = seed(9, wrapI(i, cols), wrapI(j, rows)), cx = i * sw + (wrapI(j, 2) ? sw/2 : 0), top = j * ph - ph, bottom = j * ph + ph;
+      x.save(); x.beginPath(); x.moveTo(cx - rad + g/2, top); x.lineTo(cx - rad + g/2, bottom - rad); x.arc(cx, bottom - rad, rad - g/2, Math.PI, 0, true); x.lineTo(cx + rad - g/2, top); x.closePath(); x.clip();
+      const tone = shade(o.base, (r() - .5) * .07), gr = x.createLinearGradient(cx - rad, top, cx + rad, bottom);
+      gr.addColorStop(0, shade(tone, .06)); gr.addColorStop(.55, tone); gr.addColorStop(1, shade(tone, -.03)); x.fillStyle = gr; x.fillRect(cx - rad, top, sw, bottom - top);
+      if (o.vein) marble(x, r, [cx - rad, bottom - sw, sw, sw], { noBase: true, vein: o.vein, veinA: .25, veins: 1, clouds: 0, veinW: ppi * .05 });
+      const hy = bottom - rad * 1.1, hl = x.createRadialGradient(cx - rad*.3, hy, 0, cx - rad*.3, hy, rad*1.1); hl.addColorStop(0, 'rgba(255,255,255,.12)'); hl.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = hl; x.fillRect(cx - rad, top, sw, bottom - top);
+      x.restore();
+    } };
+}
+function herringbone(o){ // L = n*W pieces; 90° staircase drawn on a 2n x 2n patch, rotated 45° on the wall
+  return (x, W, Hh, ppi, r) => { const n = o.n, u = o.w * ppi, g = Math.max(1, o.g * ppi);
+    x.fillStyle = o.grout; x.fillRect(0, 0, W, Hh);
+    const piece = (cx, cy, cw, ch) => { const px = cx * u, py = Hh - (cy + ch) * u, tr = seed(5, wrapI(cx, 2*n), wrapI(cy, 2*n), cw); clipRect(x, px + g/2, py + g/2, cw*u - g, ch*u - g, () => marble(x, tr, [px, py, cw*u, ch*u], { ...o, veinW: ppi * .04 })); };
+    for (let m = -4; m <= 4; m++) for (let k = -4*n; k <= 4*n; k++) { const ox = n*m, oy = -n*m;
+      for (const [sx, sy] of [[0,0],[2*n,0],[0,2*n],[2*n,2*n],[-2*n,0],[0,-2*n]]) {
+        const hx = k + ox + sx, hy = k + oy + sy; if (hx > -n-1 && hx < 2*n+1 && hy > -n-1 && hy < 2*n+1) piece(hx, hy, n, 1);
+        const vx = k + n + ox + sx, vy = k - n + 1 + oy + sy; if (vx > -n-1 && vx < 2*n+1 && vy > -n-1 && vy < 2*n+1) piece(vx, vy, 1, n); } } };
+}
+function zellige(o){
+  return (x, W, Hh, ppi, r) => { const tw = o.tw * ppi, th = o.th * ppi, g = Math.max(1, o.g * ppi); x.fillStyle = o.grout; x.fillRect(0, 0, W, Hh);
+    for (let j = 0; j < Math.round(Hh/th); j++) for (let i = 0; i < Math.round(W/tw); i++) { const sx = i*tw + (o.offset && j % 2 ? tw/2 : 0), sy = j*th;
+      for (const dx of [0, -W]) { const r = seed(3, i, j), ax = sx + dx, c = shade(o.base, (r() - .5) * o.vary);
+        x.fillStyle = c; x.beginPath(); const jt = () => (r() - .5) * g * .9; x.moveTo(ax + g/2 + jt(), sy + g/2 + jt()); x.lineTo(ax + tw - g/2 + jt(), sy + g/2 + jt()); x.lineTo(ax + tw - g/2 + jt(), sy + th - g/2 + jt()); x.lineTo(ax + g/2 + jt(), sy + th - g/2 + jt()); x.closePath(); x.fill();
+        const gr = x.createRadialGradient(ax + tw*(.3 + r()*.4), sy + th*(.3 + r()*.4), 0, ax + tw/2, sy + th/2, tw*.8); gr.addColorStop(0, 'rgba(255,255,255,' + (o.glow || .12) + ')'); gr.addColorStop(1, 'rgba(0,0,0,' + (o.edge || .12) + ')'); x.fillStyle = gr; x.fill(); } } };
+}
+function fluted(o){
+  return (x, W, Hh, ppi, r) => { x.fillStyle = o.grout; x.fillRect(0, 0, W, Hh); const g = Math.max(1, o.g * ppi), tw = o.tw * ppi, th = o.th * ppi;
+    for (let j = 0; j < Math.round(Hh/th); j++) for (let i = 0; i < Math.round(W/tw); i++) { const sx = i*tw, sy = j*th + (i % 2 ? th/2 : 0);
+      for (const dy of [0, -Hh]) clipRect(x, sx + g/2, sy + dy + g/2, tw - g, th - g, () => { marble(x, seed(4, i, j), [sx, sy + dy, tw, th], { base: o.base, vein: o.vein, veinA: .35, veins: 2, veinW: ppi*.05, clouds: 2, angle: 1.4 });
+        const f = o.flute * ppi; for (let k = 0; k < Math.ceil(tw / f); k++) { const gr = x.createLinearGradient(sx + k*f, 0, sx + (k+1)*f, 0); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(.35, 'rgba(255,255,255,.10)'); gr.addColorStop(.6, 'rgba(255,255,255,.04)'); gr.addColorStop(1, 'rgba(0,0,0,.35)'); x.fillStyle = gr; x.fillRect(sx + k*f, sy + dy, f, th); } }); } };
+}
+function mop(o){
+  return (x, W, Hh, ppi, r) => { x.fillStyle = '#d9d6d0'; x.fillRect(0, 0, W, Hh); const g = Math.max(1, .06*ppi), tw = o.tw*ppi, th = o.th*ppi;
+    const hues = ['#F3EEE6','#EDE9EF','#E7EEEC','#F1E8E4','#ECEBE3','#E4E9F0'];
+    for (let j = 0; j < Math.round(Hh/th); j++) for (let i = -1; i <= Math.round(W/tw); i++) { const sx = i*tw + (j % 2 ? tw/2 : 0), sy = j*th;
+      const r = seed(6, wrapI(i, Math.round(W/tw)), j); clipRect(x, sx + g/2, sy + g/2, tw - g, th - g, () => { x.fillStyle = hues[Math.floor(r()*hues.length)]; x.fillRect(sx, sy, tw, th);
+        for (let k = 0; k < 6; k++) { x.strokeStyle = ['rgba(255,170,200,.25)','rgba(150,220,210,.25)','rgba(170,180,255,.22)','rgba(255,255,255,.5)'][k % 4]; x.lineWidth = ppi*.06; x.beginPath(); const y0 = sy + r()*th; x.moveTo(sx, y0); x.bezierCurveTo(sx + tw*.3, y0 + (r()-.5)*th, sx + tw*.7, y0 + (r()-.5)*th, sx + tw, y0 + (r()-.5)*th*.5); x.stroke(); } }); } };
+}
+function mirrorTile(o){
+  return (x, W, Hh, ppi, r) => { x.fillStyle = '#5b5852'; x.fillRect(0, 0, W, Hh); const g = Math.max(1, .06*ppi), tw = o.tw*ppi, th = o.th*ppi;
+    for (let j = 0; j < Math.round(Hh/th); j++) for (let i = -1; i <= Math.round(W/tw); i++) { const sx = i*tw + (j % 2 ? tw/2 : 0), sy = j*th;
+      const r = seed(8, wrapI(i, Math.round(W/tw)), j); clipRect(x, sx + g/2, sy + g/2, tw - g, th - g, () => { x.fillStyle = shade('#B9B6AE', (r()-.5)*.08); x.fillRect(sx, sy, tw, th);
+        for (let k = 0; k < 14; k++) { const cx = sx + r()*tw, cy = sy + r()*th, rr = (.3 + r()*1.4)*ppi; const gr = x.createRadialGradient(cx, cy, 0, cx, cy, rr); gr.addColorStop(0, r() < .5 ? 'rgba(70,60,45,.35)' : 'rgba(230,225,210,.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(sx, sy, tw, th); } }); } };
+}
+function slab(o){
+  return (x, W, Hh, ppi, r) => { x.fillStyle = o.grout; x.fillRect(0, 0, W, Hh); const g = Math.max(1, o.g*ppi);
+    clipRect(x, g/2, g/2, W - g, Hh - g, () => { marble(x, r, [0, 0, W, Hh], { base: o.base, vein: o.vein2, veinA: .25, veins: 10, veinW: ppi*.08, clouds: 6, angle: 1.1 }); marble(x, r, [0, 0, W, Hh], { noBase: true, vein: o.vein, veinA: .7, veins: 4, veinW: ppi*.35, clouds: 0, angle: 1.0 }); }); };
+}
+
+/* tile library: patch = [w, h] inches of one seamless repeat; swatch = inches shown in the thumbnail */
+function phuljhari(o){ // night garden: dense trees, a winding river, moon and sparkler bursts on dyed silk
+  return (x, W, Hh, ppi, r) => {
+    const g = x.createLinearGradient(0, 0, 0, Hh); g.addColorStop(0, o.sky0); g.addColorStop(1, o.sky1); x.fillStyle = g; x.fillRect(0, 0, W, Hh);
+    for (let i = 0; i < 2600; i++) { x.fillStyle = 'rgba(255,255,255,' + (r()*.03) + ')'; x.fillRect(r()*W, r()*Hh, 1, ppi*2); } // silk slub
+    x.fillStyle = o.moon; x.globalAlpha = .9; x.beginPath(); x.arc(W*.72, Hh*.12, ppi*3.2, 0, 7); x.fill(); x.globalAlpha = 1;
+    for (let b = 0; b < 9; b++) { const cx = r()*W, cy = Hh*(.05 + r()*.3), rad = ppi*(1.5 + r()*3.5); x.strokeStyle = o.spark; x.lineWidth = Math.max(1, ppi*.08);
+      for (let k = 0; k < 26; k++) { const a = k/26*Math.PI*2 + r()*.1, l = rad*(.6 + r()*.4); x.globalAlpha = .55 + r()*.4; x.beginPath(); x.moveTo(cx + Math.cos(a)*l*.2, cy + Math.sin(a)*l*.2); x.lineTo(cx + Math.cos(a)*l, cy + Math.sin(a)*l); x.stroke(); x.fillStyle = o.spark; x.fillRect(cx + Math.cos(a)*l, cy + Math.sin(a)*l, 2, 2); } }
+    x.globalAlpha = 1;
+    // river
+    x.strokeStyle = o.river; x.lineWidth = ppi*5; x.globalAlpha = .55; x.beginPath(); x.moveTo(-10, Hh*.8); x.bezierCurveTo(W*.3, Hh*.62, W*.55, Hh*.92, W + 10, Hh*.7); x.stroke(); x.globalAlpha = 1;
+    // trees
+    for (let t = 0; t < 16; t++) { const tx = (t + r()*.6) / 16 * W, base = Hh*(.72 + r()*.25), top = Hh*(.2 + r()*.3);
+      x.strokeStyle = o.trunk; x.lineWidth = ppi*(.35 + r()*.35); x.beginPath(); x.moveTo(tx, base); x.quadraticCurveTo(tx + (r()-.5)*ppi*6, (base + top)/2, tx + (r()-.5)*ppi*4, top); x.stroke();
+      for (let c = 0; c < 22; c++) { const cy = top + r()*(base - top)*.75, cx = tx + (r()-.5)*ppi*(7 + 8*(cy - top)/(base - top)); x.fillStyle = [o.leaf1, o.leaf2, o.leaf3][c % 3]; x.globalAlpha = .75;
+        x.beginPath(); x.ellipse(cx, cy, ppi*(.6 + r()*1.4), ppi*(.35 + r()*.7), r()*3, 0, 7); x.fill(); }
+      for (let f = 0; f < 18; f++) { x.fillStyle = r() < .6 ? o.flower1 : o.flower2; x.globalAlpha = .85; x.beginPath(); x.arc(tx + (r()-.5)*ppi*12, top + r()*(base - top)*.8, ppi*(.15 + r()*.2), 0, 7); x.fill(); }
+      x.globalAlpha = 1; }
+    // foreground flowering shrubs
+    for (let k = 0; k < 40; k++) { const cx = r()*W, cy = Hh*(.86 + r()*.14); x.fillStyle = [o.leaf1, o.leaf2][k % 2]; x.beginPath(); x.ellipse(cx, cy, ppi*(1 + r()*2), ppi*(.6 + r()), 0, 0, 7); x.fill();
+      x.fillStyle = o.flower1; x.beginPath(); x.arc(cx + (r()-.5)*ppi*2, cy - ppi*.6, ppi*.22, 0, 7); x.fill(); }
+  };
+}
+function quartzite(o){ // book-matched pair of slabs: swirling bands on a blue-grey ground
+  return (x, W, Hh, ppi, r) => { const hw = W / 2, c = document.createElement('canvas'); c.width = Math.ceil(hw); c.height = Hh; const y = c.getContext('2d');
+    y.fillStyle = o.base; y.fillRect(0, 0, hw, Hh);
+    for (let i = 0; i < o.n; i++) { const col = o.colors[i % o.colors.length]; y.filter = `blur(${(PLAIN ? 6 : 2 + r()*5) * ppi / 8}px)`; y.globalAlpha = PLAIN ? .15 : .25 + r()*.45; y.strokeStyle = col; y.lineWidth = ppi*(.5 + r()*5);
+      const x0 = r()*hw, y0 = r()*Hh; y.beginPath(); y.moveTo(x0, y0); y.bezierCurveTo(x0 + (r()-.5)*hw*1.5, y0 + (r()-.3)*Hh*.4, x0 + (r()-.5)*hw*1.5, y0 + (r()-.3)*Hh*.4, x0 + (r()-.5)*hw, y0 + r()*Hh*.5); y.stroke(); }
+    y.filter = 'none';
+    if (!PLAIN) for (let i = 0; i < o.veins; i++) { y.globalAlpha = .6; y.strokeStyle = o.vein; y.lineWidth = Math.max(1, ppi*.12); y.beginPath(); let px = r()*hw, py = r()*Hh; y.moveTo(px, py); for (let k = 0; k < 8; k++) { px += (r()-.5)*ppi*8; py += r()*ppi*10; y.lineTo(px, py); } y.stroke(); }
+    y.globalAlpha = 1;
+    x.drawImage(c, 0, 0); x.save(); x.translate(W, 0); x.scale(-1, 1); x.drawImage(c, 0, 0); x.restore();
+    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(hw - .5, 0, 1, Hh); };
+}
+function checker(sz, a, b){
+  return (x, W, Hh, ppi, r) => { const n = Math.round(W / (sz*ppi)), g = Math.max(1, .06*ppi); x.fillStyle = '#9d9a94'; x.fillRect(0, 0, W, Hh);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const o = (i + j) % 2 ? b : a, sx = i*sz*ppi, sy = j*sz*ppi;
+      clipRect(x, sx + g/2, sy + g/2, sz*ppi - g, sz*ppi - g, () => marble(x, seed(11, i, j), [sx, sy, sz*ppi, sz*ppi], { ...o, veinW: ppi*.08 })); } };
+}
+const CARRARA = { base: '#ECEAE5', vein: '#9C9890', veinA: .45, veins: 4, clouds: 4, cloud: 'rgba(100,100,100,.05)', angle: .7, tone: .03 };
+const BARDIGLIO = { base: '#7D8286', vein: '#B9BDC0', veinA: .4, veins: 4, clouds: 4, cloud: 'rgba(0,0,0,.06)', angle: .5, tone: .04 };
+const PATTERNS = {
+  phuljhari: { patch: [70, 96], ppi: 8, draw: phuljhari({ sky0: '#0E1A3A', sky1: '#1A2B55', moon: '#F3E7C2', spark: '#E9C46A', river: '#8FA6C8', trunk: '#0A1424', leaf1: '#1F3F4A', leaf2: '#2E5A4F', leaf3: '#16303A', flower1: '#F1E6CC', flower2: '#E8A87C' }), mat: { roughness: .55 } },
+  phuljhariEmb: { patch: [70, 96], ppi: 8, draw: phuljhari({ sky0: '#0C1733', sky1: '#16264D', moon: '#F6EDD2', spark: '#F2D27A', river: '#A7BAD6', trunk: '#08111F', leaf1: '#2A5260', leaf2: '#3B6E5F', leaf3: '#1D3C48', flower1: '#FFF4DC', flower2: '#F0B48A' }), mat: { roughness: .45 } },
+  ink: { patch: [48, 48], ppi: 2, draw: (x, W, Hh) => { x.fillStyle = '#1E2A47'; x.fillRect(0, 0, W, Hh); }, mat: { roughness: .85 } },
+  patagonia: { patch: [81, 96], ppi: 7, draw: quartzite({ base: '#6E7F8F', n: 70, veins: 18, vein: '#E8ECEF', colors: ['#C8CDD2', '#9C8B78', '#B88A45', '#2F6B57', '#2B6E79', '#5C3F58', '#D9DDE1', '#4E6375'] }), mat: { roughness: .1 } },
+  calacattaGold: { patch: [81, 96], ppi: 6, draw: slab({ base: '#F2F0EC', vein: '#A08B6A', vein2: '#B9B4AD', grout: '#D8D4CE', g: .0625 }), mat: { roughness: .12 } },
+  viola: { patch: [81, 96], ppi: 6, draw: slab({ base: '#EFEBE8', vein: '#6E3E4E', vein2: '#A07F88', grout: '#D8D4CE', g: .0625 }), mat: { roughness: .12 } },
+  bardiglioSlab: { patch: [81, 96], ppi: 6, draw: slab({ base: '#8A9095', vein: '#D2D6D8', vein2: '#6D7378', grout: '#7D8388', g: .0625 }), mat: { roughness: .25 } },
+  checker12: { patch: [24, 24], ppi: 10, draw: checker(12, CARRARA, BARDIGLIO), mat: { roughness: .6 } },
+  checker6: { patch: [12, 12], ppi: 20, draw: checker(6, CARRARA, BARDIGLIO), mat: { roughness: .6 } },
+
+  pearl32: { patch: [128, 128], ppi: 6, draw: gridTiles(32, 32, 4, 4, '#C9C6C1', PEARL), mat: { roughness: .32 } },
+  pearl24: { patch: [96, 96], ppi: 7, draw: gridTiles(24, 24, 4, 4, '#C9C6C1', PEARL), mat: { roughness: .32 } },
+  pearl2448: { patch: [144, 96], ppi: 5, draw: gridTiles(48, 24, 3, 4, '#C9C6C1', PEARL), mat: { roughness: .12 } },
+  pearlFloor: { patch: [48, 48], ppi: 8, draw: gridTiles(24, 12, 2, 4, '#BDB9B3', PEARL, .5), mat: { roughness: .35 } },
+  pearl2x2: { patch: [16, 16], ppi: 24, draw: gridTiles(2, 2, 8, 8, '#BDB9B3', { ...PEARL, veins: 1 }), mat: { roughness: .7 } },
+  pearlChevron: { patch: [8, 10], ppi: 40, draw: (x, W, Hh, ppi, r) => { x.fillStyle = '#C9C6C1'; x.fillRect(0, 0, W, Hh); const cw = 2*ppi, rise = 1*ppi, ph = 2*ppi, g = Math.max(1, .1*ppi);
+      for (let c = 0; c < 4; c++) for (let j = -2; j < 7; j++) { const x0 = c*cw, s = c % 2 ? -1 : 1, y0 = j*ph + (c % 2 ? rise : 0);
+        x.save(); x.beginPath(); x.moveTo(x0 + g/2, y0 + g/2); x.lineTo(x0 + cw - g/2, y0 + s*rise + g/2); x.lineTo(x0 + cw - g/2, y0 + s*rise + ph - g/2); x.lineTo(x0 + g/2, y0 + ph - g/2); x.closePath(); x.clip(); marble(x, seed(2, c, wrapI(j, 5)), [x0, y0 - rise, cw, ph + 2*rise], { ...PEARL, veins: 1, veinW: ppi*.04 }); x.restore(); } }, mat: { roughness: .1 } },
+  calacatta: { patch: [48, 96], ppi: 6, draw: slab({ base: '#F2F0EC', vein: '#9C8B74', vein2: '#B9B4AD', grout: '#D8D4CE', g: .0625 }), mat: { roughness: .12 } },
+  whiteZellige: { patch: [16, 16], ppi: 24, draw: zellige({ tw: 4, th: 4, base: '#F1EEE7', vary: .06, grout: '#E2DED6', g: .08, glow: .25, edge: .08 }), mat: { roughness: .08 } },
+  bardot: { patch: [5, 4], ppi: 60, draw: fishScale({ w: 2.5, pitch: 2, base: '#1C1C1E', vein: '#5E5D5C', grout: '#2E2D2C', g: .08 }), mat: { roughness: .1 } },
+  bardotPorcelain: { patch: [48, 48], ppi: 8, draw: gridTiles(24, 24, 2, 2, '#2E2D2C', { base: '#1D1D1F', vein: '#76726C', veinA: .5, veins: 3, clouds: 3, cloud: 'rgba(255,255,255,.03)', angle: .8, tone: .04, g: .125 }), mat: { roughness: .12 } },
+  nero: { patch: [6, 6], ppi: 60, rot: Math.PI/4, draw: herringbone({ n: 3, w: 1, base: '#151516', vein: '#E9E6E0', veinA: .35, veins: 1, clouds: 1, cloud: 'rgba(255,255,255,.04)', tone: .05, grout: '#3A3938', g: .08 }), mat: { roughness: .1 } },
+  thassos: { patch: [6, 6], ppi: 60, rot: Math.PI/4, draw: herringbone({ n: 3, w: 1, base: '#F6F5F2', vein: '#D8D4CC', veinA: .3, veins: 1, clouds: 1, tone: .02, grout: '#E7E4DE', g: .08 }), mat: { roughness: .45 } },
+  blackZellige: { patch: [20, 20], ppi: 20, draw: zellige({ tw: 5, th: 5, base: '#1E2124', vary: .07, grout: '#1A1A1A', g: .1, glow: .1, edge: .25 }), mat: { roughness: .06 } },
+  fluted: { patch: [12, 48], ppi: 12, draw: fluted({ tw: 6, th: 24, flute: .75, base: '#1A1A1B', vein: '#8D8A86', grout: '#262626', g: .06 }), mat: { roughness: .5 } },
+  mop: { patch: [6, 6], ppi: 50, draw: mop({ tw: 1.5, th: .75 }), mat: { roughness: .15, metalness: .15 } },
+  mirror: { patch: [24, 16], ppi: 14, draw: mirrorTile({ tw: 12, th: 4 }), mat: { roughness: .08, metalness: .85 } },
+  verde: { patch: [8, 16], ppi: 22, draw: gridTiles(2, 8, 4, 2, '#D9D7CF', { base: '#1F4A3A', vein: '#DCE7DE', veinA: .5, veins: 2, clouds: 3, cloud: 'rgba(0,0,0,.08)', angle: 1.2, tone: .07, g: .08 }), mat: { roughness: .12 } },
+  celeste: { patch: [24, 24], ppi: 12, draw: gridTiles(12, 12, 2, 2, '#E5E5E2', { base: '#B8CBD8', vein: '#F4F4F0', veinA: .6, veins: 3, clouds: 4, cloud: 'rgba(255,255,255,.12)', angle: .5, tone: .05, g: .0625 }), mat: { roughness: .12 } },
+};
+
+const DEG = 'https://degournay.com/uploads/colourway/original/18012023125129_panel.jpg';
+const TILES = [
+  // blue on the plan: the mural wall
+  { id: 'phuljhari', slot: 'walls', name: 'de Gournay Phuljhari', note: 'Chandra on Empire Blue silk · the plan', pat: 'phuljhari', swatchIn: 70, photo: DEG,
+    desc: 'de Gournay "Phuljhari" hand-painted silk wallcovering, colourway Chandra on Empire Blue dyed silk: a Mughal-style moonlit night garden — dense trees with tiny pale flowers, a winding silvery river, a moon and gold sparkler-like fireworks in a deep indigo sky. Hung as one continuous mural floor to ceiling, with the soft sheen and fine texture of painted silk; seams are invisible.' },
+  { id: 'phuljhariEmb', slot: 'walls', name: 'Phuljhari, embroidered', note: 'Same scene with raised thread', pat: 'phuljhariEmb', swatchIn: 70, photo: DEG,
+    desc: 'de Gournay "Phuljhari" night-garden mural on deep indigo silk, in the hand-embroidered version: the flowers, leaves, fireworks and moon are raised silk thread and tiny beads that catch the light, on a painted Empire Blue silk ground. Continuous floor to ceiling.' },
+  { id: 'inkPaint', slot: 'walls', name: 'Ink-blue paint, no mural', note: 'The other walls\' colour', pat: 'ink', swatchIn: 48,
+    desc: 'plain wall painted the same deep ink blue as the other walls, eggshell finish, no wallcovering.' },
+  { id: 'patagoniaWrap', slot: 'walls', name: 'Patagonia Azul, wrapped', note: 'Stone on both walls · ~$120/sf', pat: 'patagonia', swatchIn: 81,
+    photo: 'https://www.artistictile.com/cdn/shop/files/PLP_Patagonia_Azul_SLPATAZLEP2-2000x2000-1478e37_1024x1024.jpg?v=1769626743',
+    desc: 'the same Patagonia Azul quartzite slab as the far wall, wrapping around the corner, polished, book-matched.' },
+  // green on the plan: the fixture wall behind toilet + vanity
+  { id: 'patagonia', slot: 'focus', name: 'Patagonia Azul quartzite', note: 'Artistic Tile slab · $120/sf · sold out, inquire', pat: 'patagonia', swatchIn: 81,
+    photo: 'https://www.artistictile.com/cdn/shop/files/PLP_Patagonia_Azul_SLPATAZLEP2-2000x2000-1478e37_1024x1024.jpg?v=1769626743',
+    desc: 'Artistic Tile Limited Edition Patagonia Azul quartzite, polished 3/4" slab, installed floor to ceiling as two book-matched slabs with one vertical seam: a spectacularly variegated stone with large swirls on a bluish-grey ground — silver, taupe, amber, emerald green, teal and plum — and translucent crystalline areas.' },
+  { id: 'calacattaGold', slot: 'focus', name: 'Calacatta Gold slab', note: 'The earlier plan', pat: 'calacattaGold', swatchIn: 81,
+    desc: 'polished Calacatta Gold marble, floor to ceiling as two book-matched slabs: bright white with bold grey and soft gold veining.' },
+  { id: 'viola', slot: 'focus', name: 'Calacatta Viola slab', note: 'Riad sampled the herringbone', pat: 'viola', swatchIn: 81,
+    desc: 'polished Calacatta Viola marble, floor to ceiling as two book-matched slabs: white ground with dramatic burgundy-violet veining.' },
+  { id: 'bardiglioSlab', slot: 'focus', name: 'Bardiglio slab', note: 'Matches the floor grey', pat: 'bardiglioSlab', swatchIn: 81,
+    desc: 'honed Bardiglio Nuvolato marble, floor to ceiling as two book-matched slabs: cool blue-grey with soft lighter clouding and stripes.' },
+];
+const FLOORS = {
+  checker12: { name: '12×12 checkerboard', pat: 'checker12', desc: 'honed marble checkerboard of white Casablanca Carrara and grey Bardiglio, 12"x12" squares laid straight (Riad Tile)' },
+  checker6: { name: '6×6 checkerboard', pat: 'checker6', desc: 'honed marble checkerboard of white Casablanca Carrara and grey Bardiglio, small 6"x6" squares laid straight (Riad Tile)' },
+};
+
+/* ---------- textures ---------- */
+const texCache = new Map();
+function patternCanvas(key){
+  const P = PATTERNS[key], ck = PLAIN ? '_p' : '_c'; if (P[ck]) return P[ck];
+  const c = document.createElement('canvas'); c.width = Math.round(P.patch[0] * P.ppi); c.height = Math.round(P.patch[1] * P.ppi);
+  const x = c.getContext('2d'); P.draw(x, c.width, c.height, P.ppi, rng(key.length * 977 + 13)); return (P[ck] = c);
+}
+function patternTex(key){
+  const tk = key + (PLAIN ? ':plain' : ''); if (texCache.has(tk)) return texCache.get(tk);
+  const t = new THREE.CanvasTexture(patternCanvas(key)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  if (PATTERNS[key].rot) { t.center.set(0, 0); t.rotation = PATTERNS[key].rot; }
+  texCache.set(tk, t); return t;
+}
+// swatch: the pattern tiled over `inches` of wall, as a JPEG data URL (also sent to the image model)
+const swatchCache = new Map();
+function swatch(tile, px = 512, layoutOnly = false){
+  const plain = !!(layoutOnly && tile.photo), key = tile.id + px + (plain ? 'p' : ''); if (swatchCache.has(key)) return swatchCache.get(key);
+  const was = PLAIN; PLAIN = plain;
+  let url = '';
+  if (tile.img) url = tile.img;
+  else if (tile.pat) { const P = PATTERNS[tile.pat], src = patternCanvas(tile.pat), c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d');
+    const s = px / tile.swatchIn / P.ppi, big = px / s * 2; x.save(); x.translate(px/2, px/2); if (P.rot) x.rotate(P.rot); x.scale(s, s);
+    x.fillStyle = x.createPattern(src, 'repeat'); x.fillRect(-big, -big, 2*big, 2*big); x.restore(); url = c.toDataURL('image/jpeg', .88); }
+  PLAIN = was; swatchCache.set(key, url); return url;
+}
+function photoTex(tile){ // custom tile from a product photo
+  if (texCache.has(tile.id)) return texCache.get(tile.id);
+  const t = new THREE.TextureLoader().load(tile.img, () => draw()); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; texCache.set(tile.id, t); return t;
+}
+
+/* ---------- renderer / scene ---------- */
+const wrap = $('wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .9;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+wrap.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#e9e6e1');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = .55;
+const camera = new THREE.PerspectiveCamera(HOME.fov, 1, 0.5, 2000);
+camera.position.set(STAR.x, STAR.y, STAR.z);
+
+const std = o => new THREE.MeshStandardMaterial(o);
+const MAT = {
+  paint: std({ color: '#1E2A47', roughness: .85 }),
+  ceiling: std({ color: '#F4F1EA', roughness: .95 }),
+  teak: std({ color: '#8A5A34', roughness: .5 }),
+  sink: std({ color: '#FFFFFF', roughness: .15 }),
+  brass: std({ color: '#C9A15A', metalness: 1, roughness: .28 }),
+  porcelain: std({ color: '#FBFBFA', roughness: .12 }),
+  mirror: std({ color: '#DDE2E6', metalness: 1, roughness: .02 }),
+  door: std({ color: '#1E2A47', roughness: .5 }),
+  light: std({ color: '#ffffff', emissive: '#FFE7C4', emissiveIntensity: 1.2 }),
+  halo: std({ color: '#ffffff', emissive: '#FFD9A0', emissiveIntensity: 2 }),
+};
+const tileMats = { walls: std({ color: '#fff', roughness: .5 }), focus: std({ color: '#fff', roughness: .1 }), floor: std({ color: '#fff', roughness: .6 }) };
+
+function panel(mat, x0, z0, x1, z1, y0 = 0, y1 = H, uOff = 0){
+  const len = Math.hypot(x1 - x0, z1 - z0), geo = new THREE.PlaneGeometry(len, y1 - y0);
+  const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uOff + uv.getX(i) * len, y0 + uv.getY(i) * (y1 - y0));
+  const m = new THREE.Mesh(geo, mat); m.position.set((x0 + x1)/2, (y0 + y1)/2, (z0 + z1)/2); m.rotation.y = Math.atan2(-(z1 - z0), x1 - x0); m.receiveShadow = true; scene.add(m); return m;
+}
+function floorPlane(mat, x0, x1, z0, z1, y = 0){
+  const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0), uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, x0 + uv.getX(i) * (x1 - x0), -z1 + uv.getY(i) * (z1 - z0));
+  const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI/2; m.position.set((x0 + x1)/2, y, (z0 + z1)/2); m.receiveShadow = true; scene.add(m); return m;
+}
+const box = (w, hh, d, mat, x, y, z, r = 0) => { const m = new THREE.Mesh(r ? new RoundedBoxGeometry(w, hh, d, 3, r) : new THREE.BoxGeometry(w, hh, d), mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+const cyl = (r0, r1, hh, mat, x, y, z, seg = 32) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, hh, seg), mat); m.position.set(x, y, z); m.castShadow = true; scene.add(m); return m; };
+
+/* walls — blue on the plan = mural (west wall); green = stone (south wall behind toilet + vanity); the rest ink-blue paint */
+panel(tileMats.walls, 0, 0, 0, -RD);                 // mural wall
+panel(tileMats.focus, MW, 0, 0, 0);                  // stone wall
+panel(MAT.paint, MW, JZ, MW, 0);                     // jog, facing west
+panel(MAT.paint, EX, JZ, MW, JZ);                    // vestibule south wall
+panel(MAT.paint, EX, -RD, EX, JZ);                   // door wall
+panel(MAT.paint, 0, -RD, EX, -RD);                   // north wall
+{ const c = new THREE.Mesh(new THREE.PlaneGeometry(EX, RD), MAT.ceiling); c.rotation.x = Math.PI/2; c.position.set(EX/2, H, -RD/2); scene.add(c); }
+floorPlane(tileMats.floor, 0, EX, -RD, 0);
+box(1.6, 82, 30, MAT.door, EX - .9, 41, -48);
+box(2, 1.2, 1.2, MAT.brass, EX - 2.2, 36, -36, .3);
+// floating teak console + vessel sink + wall faucet + round halo mirror
+const vx = (VAN[0] + VAN[1])/2, vw = VAN[1] - VAN[0];
+box(vw, 8, 20, MAT.teak, vx, 28, -10, .4);
+box(20, 5, 14, MAT.sink, vx, 34.5, -9.5, 1.2);
+box(17.5, .2, 11.5, std({ color: '#ecebe8', roughness: .2 }), vx, 37.05, -9.5);
+cyl(.5, .5, 7, MAT.brass, vx, 43, -3.5).rotation.x = Math.PI/2; cyl(1.6, 1.6, .6, MAT.brass, vx, 43, -.3).rotation.x = Math.PI/2;
+for (const dx of [-5, 5]) { cyl(1, 1, .5, MAT.brass, vx + dx, 43, -.3).rotation.x = Math.PI/2; box(.6, .6, 2.2, MAT.brass, vx + dx, 43, -1.4); }
+{ const ring = new THREE.Mesh(new THREE.CircleGeometry(15.2, 64), MAT.halo); ring.position.set(vx, 62, -.15); ring.rotation.y = Math.PI; scene.add(ring);
+  const mir = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, .8, 64), MAT.mirror); mir.rotation.x = Math.PI/2; mir.position.set(vx, 62, -1.2); scene.add(mir); }
+// compact wall-hung toilet + brass flush plate
+{ const bowl = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), MAT.porcelain); bowl.scale.set(7, 6, 10); bowl.position.set(TOILET_X, 13, -10.5); bowl.castShadow = true; scene.add(bowl);
+  box(13, 9, 8, MAT.porcelain, TOILET_X, 13, -4, 2.5); box(13.6, 1.2, 20, MAT.porcelain, TOILET_X, 19.2, -10, .6);
+  box(9.5, 6.5, .4, MAT.brass, TOILET_X, 40, -.2, .2); }
+// ceiling: fan grille + light
+box(10, .4, 10, std({ color: '#f0f0ee', roughness: .6 }), 35, H - .2, -60);
+const lights = [];
+for (const [lx, lz, inten] of [[45, -32, 1500], [vx, -16, 500]]) { cyl(1.8, 1.8, .3, MAT.light, lx, H - .15, lz); const pl = new THREE.PointLight('#FFE2BC', inten, 220, 2); pl.position.set(lx, lx === vx ? 62 : H - 6, lx === vx ? -6 : lz); pl.castShadow = lx !== vx; pl.shadow.mapSize.set(1024, 1024); pl.shadow.bias = -.002; scene.add(pl); lights.push(pl); }
+const hemi = new THREE.HemisphereLight('#ffffff', '#cfc9c0', .35); scene.add(hemi);
+
+/* ---------- state ---------- */
+const S = { walls: ls.get('walls', 'phuljhari'), focus: ls.get('focus', 'patagonia'), floor: ls.get('floor', 'checker12') };
+let custom = ls.get('custom', []);
+const allTiles = () => [...TILES, ...custom];
+const tileById = id => allTiles().find(t => t.id === id);
+const effFocus = () => tileById(S.focus) || tileById('patagonia');
+function applyTile(mat, tile){
+  const P = tile.pat && PATTERNS[tile.pat];
+  const t = P ? patternTex(tile.pat) : photoTex(tile);
+  t.repeat.set(1 / (P ? P.patch[0] : (tile.inches || 12)), 1 / (P ? P.patch[1] : (tile.inches || 12)));
+  mat.map = t; mat.roughness = P ? P.mat.roughness : .25; mat.metalness = P ? (P.mat.metalness || 0) : 0; mat.needsUpdate = true;
+}
+const floorTile = () => ({ pat: (FLOORS[S.floor] || FLOORS.checker12).pat });
+function applyAll(){
+  if (!tileById(S.walls)) S.walls = 'phuljhari'; if (!tileById(S.focus)) S.focus = 'patagonia'; if (!FLOORS[S.floor]) S.floor = 'checker12';
+  applyTile(tileMats.walls, tileById(S.walls)); applyTile(tileMats.focus, effFocus()); applyTile(tileMats.floor, floorTile());
+  ls.set('walls', S.walls); ls.set('focus', S.focus); ls.set('floor', S.floor); draw();
+}
+
+/* ---------- look-around camera (position fixed at the star) ---------- */
+const look = { ...HOME, ...ls.get('look', {}) };
+function aim(){ const dir = new THREE.Vector3(Math.cos(look.pitch) * Math.cos(look.yaw), Math.sin(look.pitch), Math.cos(look.pitch) * Math.sin(look.yaw));
+  camera.position.set(STAR.x, STAR.y, STAR.z); camera.lookAt(camera.position.clone().add(dir)); camera.fov = screenFov(); camera.updateProjectionMatrix(); }
+// look.fov is the vertical lens of the 4:3 render frame; narrow (portrait) screens widen so they still show that frame's full width
+function screenFov(asp = camera.aspect){ const t = Math.tan(look.fov * Math.PI / 360) * (4/3); return asp >= 4/3 ? look.fov : Math.min(118, 2 * Math.atan(t / asp) * 180 / Math.PI); }
+let drag = null; const pts = new Map();
+renderer.domElement.addEventListener('pointerdown', e => { pts.set(e.pointerId, e); renderer.domElement.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, yaw: look.yaw, pitch: look.pitch, d: pinchD(), fov: look.fov }; $('hint').style.display = 'none'; });
+renderer.domElement.addEventListener('pointermove', e => { if (!drag) return; pts.set(e.pointerId, e);
+  if (pts.size >= 2) { const d = pinchD(); if (drag.d) look.fov = Math.min(95, Math.max(35, drag.fov * drag.d / d)); }
+  else { const k = look.fov / renderer.domElement.clientHeight * Math.PI / 180; look.yaw = drag.yaw - (e.clientX - drag.x) * k; look.pitch = Math.max(-1.1, Math.min(.9, drag.pitch + (e.clientY - drag.y) * k)); }
+  aim(); draw(); });
+const endDrag = e => { pts.delete(e.pointerId); if (!pts.size) { drag = null; ls.set('look', look); } else drag = { ...drag, d: pinchD(), fov: look.fov }; };
+renderer.domElement.addEventListener('pointerup', endDrag); renderer.domElement.addEventListener('pointercancel', endDrag);
+renderer.domElement.addEventListener('wheel', e => { e.preventDefault(); look.fov = Math.min(95, Math.max(35, look.fov * (1 + e.deltaY * .001))); aim(); draw(); ls.set('look', look); }, { passive: false });
+function pinchD(){ const a = [...pts.values()]; return a.length < 2 ? 0 : Math.hypot(a[0].clientX - a[1].clientX, a[0].clientY - a[1].clientY); }
+
+function resize(){ const w = wrap.clientWidth, hh = wrap.clientHeight; renderer.setSize(w, hh); camera.aspect = w / hh; camera.fov = screenFov(); camera.updateProjectionMatrix(); draw(); }
+let raf = 0; function draw(){ if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderer.render(scene, camera); }); }
+window.addEventListener('resize', resize);
+
+// capture a fixed 4:3 landscape frame from the star (independent of the phone's screen shape)
+function captureView(){
+  const w = 1600, hh = 1200, pr = renderer.getPixelRatio(), asp = camera.aspect, size = renderer.getSize(new THREE.Vector2());
+  PLAIN = true; applyTile(tileMats.walls, tileById(S.walls)); applyTile(tileMats.focus, effFocus()); applyTile(tileMats.floor, floorTile());
+  const li = lights.map(l => l.intensity); lights.forEach(l => l.intensity *= .45); hemi.intensity = .9; const em = MAT.light.emissiveIntensity; MAT.light.emissiveIntensity = .4;
+  renderer.setPixelRatio(1); renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.fov = look.fov; camera.updateProjectionMatrix();
+  renderer.render(scene, camera); const url = renderer.domElement.toDataURL('image/jpeg', .9);
+  PLAIN = false; applyTile(tileMats.walls, tileById(S.walls)); applyTile(tileMats.focus, effFocus()); applyTile(tileMats.floor, floorTile());
+  lights.forEach((l, i) => l.intensity = li[i]); hemi.intensity = .35; MAT.light.emissiveIntensity = em;
+  renderer.setPixelRatio(pr); renderer.setSize(size.x, size.y, false); camera.aspect = asp; camera.fov = screenFov(); camera.updateProjectionMatrix(); renderer.render(scene, camera);
+  return url;
+}
+
+/* ---------- shared data (renders) ---------- */
+let store = { bathRenders: [] }, online = null;
+async function sync(){ try { const r = await fetch('/api/data', { cache: 'no-store' }); if (!r.ok) throw 0; const d = await r.json(); store.bathRenders = (d.bathRenders || []).filter(x => (x.room || 'primary') === ROOM_ID); online = true; } catch { online = false; } renderPanel(); }
+let who = ls.get('who', '');
+
+/* ---------- photoreal ---------- */
+const tilePayload = t => ({ id: t.id, name: t.name, desc: t.desc, swatch: t.img ? '' : swatch(t, 512, true), photo: t.photo || '' });
+let job = null, extraVal = '';
+async function startRender(body, label){
+  if (job) return toast('A render is already running');
+  job = { t0: Date.now(), status: 'starting', label, preview: body.image || (body.base ? fileUrl(body.base) : '') }; renderPanel(); openTab('render');
+  try {
+    const r = await fetch('/api/bath', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, room: ROOM_ID, by: who }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    for (;;) {
+      await new Promise(res => setTimeout(res, 4000));
+      if (Date.now() - job.t0 > 420000) throw new Error('This is taking too long. It may still show up in the gallery later.');
+      const q = await fetch('/api/bath?id=' + j.id, { cache: 'no-store' }); const k = await q.json().catch(() => ({}));
+      if (!q.ok) throw new Error(k.error || ('HTTP ' + q.status));
+      if (k.status === 'succeeded') { store.bathRenders = (k.bathRenders || []).filter(x => (x.room || 'primary') === ROOM_ID); job = null; renderPanel(); viewRender(k.render); return; }
+      if (k.status === 'failed' || k.status === 'canceled') throw new Error(k.error || 'Render failed');
+      job.status = k.status === 'refining' ? 'finishing as a photo' : k.status; renderPanel();
+    }
+  } catch (e) { toast(e.message); job = null; renderPanel(); }
+}
+function renderFresh(){ const w = tileById(S.walls), f = effFocus();
+  startRender({ mode: 'fresh', image: captureView(), ar: '4:3', floor: (FLOORS[S.floor] || FLOORS.checker12).desc, walls: tilePayload(w), focus: tilePayload(f), extra: extraVal }, `${w.name} + ${f.name}`); }
+function renderSwap(base, target){ const w = tileById(S.walls), f = effFocus();
+  // keep the other slot as it was in the base render so the record stays truthful
+  const keepW = base.walls && tileById(base.walls.id) || w, keepF = base.focus && tileById(base.focus.id) || f;
+  const walls = target === 'walls' ? w : keepW, focus = target === 'focus' ? f : keepF;
+  closeDlg(); startRender({ mode: 'swap', base: base.path, floor: (FLOORS[S.floor] || FLOORS.checker12).desc, target, walls: tilePayload(walls), focus: tilePayload(focus) }, (target === 'walls' ? 'Walls → ' + w.name : 'Accent → ' + f.name)); }
+
+/* ---------- viewer with before/after slider ---------- */
+const dlg = $('dlg');
+function closeDlg(){ dlg.classList.remove('show'); dlg.innerHTML = ''; }
+const rLabel = r => [r.walls && ('Walls: ' + r.walls.name), r.focus && ('Accent: ' + r.focus.name)].filter(Boolean).join(' · ');
+function viewRender(r, against){
+  const parent = against || (r.parent && store.bathRenders.find(x => x.path === r.parent));
+  dlg.innerHTML = '';
+  const top = h('div', { class: 'top' }, h('div', { class: 'grow' }, h('b', {}, rLabel(r) || 'Render'), h('div', { style: 'opacity:.75;font-size:11.5px' }, [r.mode === 'swap' ? 'tile swap' : 'from 3D view', r.by, new Date(r.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · '))), h('button', { class: 'x', on: closeDlg }, 'Close'));
+  const cmp = h('div', { id: 'cmp' }); const frame = h('div', { class: 'frame' }); const img = h('img', { src: fileUrl(r.path), alt: rLabel(r) }); frame.append(img); cmp.append(frame);
+  if (parent) { // drag the handle to compare with the render it was swapped from
+    const over = h('div', { class: 'over' }, h('img', { src: fileUrl(parent.path), alt: '' })), bar = h('div', { class: 'bar' }), knob = h('div', { class: 'knob' }, '⇆');
+    const tagL = h('span', { class: 'tag', style: 'left:8px' }, 'Before: ' + (r.target === 'walls' ? (parent.walls || {}).name : (parent.focus || {}).name)), tagR = h('span', { class: 'tag', style: 'right:8px' }, 'After: ' + (r.target === 'walls' ? (r.walls || {}).name : (r.focus || {}).name));
+    frame.append(over, bar, knob, tagL, tagR);
+    const set = f => { f = Math.max(0, Math.min(1, f)); over.style.clipPath = `inset(0 ${(1 - f) * 100}% 0 0)`; bar.style.left = f * 100 + '%'; knob.style.left = f * 100 + '%'; };
+    set(.5); let dn = false; const mv = e => { if (!dn) return; const b = frame.getBoundingClientRect(); set((e.clientX - b.left) / b.width); };
+    frame.addEventListener('pointerdown', e => { dn = true; frame.setPointerCapture(e.pointerId); mv(e); }); frame.addEventListener('pointermove', mv); frame.addEventListener('pointerup', () => dn = false);
+  }
+  const w = tileById(S.walls), f = effFocus();
+  const canW = !r.walls || r.walls.id !== w.id, canF = !r.focus || r.focus.id !== f.id;
+  const acts = h('div', { class: 'acts' },
+    h('button', { class: 'btn', disabled: !canF || !!job, on: () => renderSwap(r, 'focus') }, canF ? `Swap stone wall → ${f.name}` : 'Pick a different stone to swap'),
+    h('button', { class: 'btn', disabled: !canW || !!job, on: () => renderSwap(r, 'walls') }, canW ? `Swap mural wall → ${w.name}` : 'Pick a different mural-wall finish to swap'),
+    h('a', { class: 'btn sec', href: fileUrl(r.path), target: '_blank', rel: 'noopener', style: 'text-align:center;text-decoration:none;flex:0 1 140px' }, 'Full size'));
+  dlg.append(top, cmp, acts, h('div', { style: 'color:rgba(255,255,255,.7);font-size:11px;margin-top:6px' }, 'Swap keeps this exact photo and changes only one tile, so the two are directly comparable. Pick the new finish in the Mural wall or Stone wall tab first.'));
+  dlg.classList.add('show');
+}
+
+/* ---------- custom tile from a product link ---------- */
+async function addCustom(slot, url, desc, inches){
+  if (!url && !desc) return toast('Paste a product link or describe the tile');
+  let title = '', image = '';
+  if (url) { toast('Reading the product page…'); try { const r = await fetch('/api/meta?url=' + encodeURIComponent(url)); const j = await r.json(); if (j.ok) { title = j.title || ''; image = j.image || ''; } else toast(j.reason === 'blocked' ? 'That site blocks reading; describe the tile instead.' : 'Could not read that page'); } catch { toast('Could not read that page'); } }
+  if (!image && !desc) return;
+  const t = { id: 'c-' + Date.now().toString(36), slot, name: (title || desc).slice(0, 48), note: 'Your link', pat: null, inches: +inches || 12,
+    img: image ? '/api/img?u=' + encodeURIComponent(image) : '', photo: image, desc: (desc || title) + (inches ? ` (shown at about ${inches}" per repeat)` : '') };
+  if (!t.img) { t.pat = slot === 'walls' ? 'ink' : 'bardiglioSlab'; t.swatchIn = 60; }
+  custom = [...custom, t]; ls.set('custom', custom); S[slot] = t.id; applyAll(); renderPanel();
+}
+
+/* ---------- UI ---------- */
+const sheet = $('sheet'); $('grab').onclick = () => sheet.classList.toggle('min');
+const TABS = [['walls', 'Mural wall', '#3a6fe0'], ['focus', 'Stone wall', '#3fae4a'], ['floor', 'Floor'], ['render', '✨ Photoreal']];
+let tab = 'walls';
+function openTab(k){ tab = k; sheet.classList.remove('min'); renderPanel(); }
+TABS.forEach(([k, n, c]) => $('tabs').append(h('button', { class: 'tab', 'data-k': k, on: () => openTab(k) }, c ? h('i', { style: 'background:' + c }) : '', n)));
+const vb = $('views');
+vb.append(h('a', { class: 'vbtn', href: '/' }, '← Living room'), h('a', { class: 'vbtn', href: '/bath.html' }, 'Primary bath'), h('button', { class: 'vbtn', on: () => { Object.assign(look, HOME); ls.set('look', look); aim(); draw(); } }, '★ Reset view'), h('button', { class: 'vbtn hot', on: renderFresh }, '✨ Photoreal'));
+const panelEl = $('panel');
+function tileGrid(slot){
+  return h('div', { class: 'tiles' }, allTiles().filter(t => t.slot === slot).map(t => {
+    const src = swatch(t, 200);
+    const b = h('button', { class: 'tile' + (S[slot] === t.id ? ' on' : '') }, h('img', { src, alt: '' }), h('b', {}, t.name), h('span', {}, t.note || ''));
+    b.onclick = () => { S[slot] = t.id; applyAll(); renderPanel(); }; return b; }));
+}
+function customForm(slot){
+  const u = h('input', { placeholder: 'Product link (Home Depot, F&D, TileBar…)', inputmode: 'url' }), d = h('input', { placeholder: 'Or describe it: e.g. “honed Calacatta Viola 1x4 herringbone”' }), s = h('input', { placeholder: 'Sheet / tile size in inches (optional)', inputmode: 'decimal' });
+  return h('div', {}, h('div', { class: 'lbl' }, 'Add another tile'), u, h('div', { style: 'height:6px' }), d, h('div', { style: 'height:6px' }), s, h('div', { style: 'height:8px' }),
+    h('button', { class: 'btn sec', on: () => addCustom(slot, u.value.trim(), d.value.trim(), s.value.trim()) }, 'Add tile'),
+    custom.some(t => t.slot === slot) ? h('button', { class: 'btn sec', style: 'margin-top:6px', on: () => { custom = custom.filter(t => t.slot !== slot); ls.set('custom', custom); applyAll(); renderPanel(); } }, 'Remove my added tiles') : '');
+}
+function renderPanel(){
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === tab));
+  panelEl.innerHTML = ''; const P = (...k) => panelEl.append(...k);
+  if (tab === 'walls') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Blue on the plan: the long side wall, floor to ceiling. The 3D mural is a stand-in; the render works from de Gournay’s own photo of Phuljhari.'), tileGrid('walls'), customForm('walls')); }
+  if (tab === 'focus') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Green on the plan: the wall behind the toilet and the teak console, floor to ceiling, as two book-matched slabs.'), tileGrid('focus'), customForm('focus')); }
+  if (tab === 'floor') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Casablanca Carrara + Bardiglio honed checkerboard from Riad. Size is still open, so both are here.'),
+    h('div', { class: 'row', style: 'margin-top:8px' }, Object.entries(FLOORS).map(([k, v]) => h('button', { class: 'chip' + (S.floor === k ? ' on' : ''), on: () => { S.floor = k; applyAll(); renderPanel(); } }, v.name)))); }
+  if (tab === 'render') {
+    const w = tileById(S.walls), f = effFocus();
+    P(h('div', { class: 'card' }, h('img', { src: swatch(w, 200), alt: '', style: 'width:42px;height:42px;border-radius:6px' }), h('img', { src: swatch(f, 200), alt: '', style: 'width:42px;height:42px;border-radius:6px' }), h('div', { style: 'flex:1;font-size:12.5px;line-height:1.35' }, h('b', {}, w.name), h('br'), f.name, h('br'), (FLOORS[S.floor] || FLOORS.checker12).name)));
+    const ex = h('input', { placeholder: 'Optional: e.g. “evening light, towels on the bar”', maxlength: '300', value: extraVal }); ex.oninput = () => extraVal = ex.value;
+    const nm = h('input', { placeholder: 'Your name (shown on renders)', value: who }); nm.oninput = () => { who = nm.value.trim(); ls.set('who', who); };
+    P(ex, h('div', { style: 'height:6px' }), nm, h('div', { style: 'height:8px' }), h('button', { class: 'btn', disabled: !!job, on: renderFresh }, '✨ Render this view'),
+      h('div', { class: 'note' }, 'Sends the 3D view plus the de Gournay and Artistic Tile photos to the image model (~60–90 s). To compare options fairly, render once, then open the render and use Swap: it changes only one wall in the same photo.'));
+    if (job) P(h('div', { class: 'card', style: 'margin-top:10px' }, job.preview ? h('img', { src: job.preview, alt: '', style: 'width:84px;border-radius:6px;opacity:.6' }) : '', h('div', { style: 'flex:1' }, h('b', {}, 'Rendering…'), h('div', { class: 'note', style: 'margin:2px 0 0' }, job.label + ' · ' + job.status + ' · ' + Math.round((Date.now() - job.t0) / 1000) + 's'))));
+    const rs = (store.bathRenders || []).slice().reverse();
+    P(h('div', { class: 'lbl' }, 'Renders' + (rs.length ? ' (' + rs.length + ')' : '')));
+    if (online === false) P(h('div', { class: 'note' }, 'Offline preview: renders need the live site.'));
+    else if (!rs.length) P(h('div', { class: 'note', style: 'margin-top:0' }, 'None yet.'));
+    else P(h('div', { class: 'gal' }, rs.map(r => { const b = h('button', {}, h('img', { src: fileUrl(r.path), alt: '', loading: 'lazy' }), h('div', {}, h('b', {}, (r.focus || {}).name || ''), h('br'), (r.walls || {}).name || '', r.mode === 'swap' ? ' · swap' : ''));
+      b.onclick = () => viewRender(r); return b; })));
+  }
+}
+setInterval(() => { if (job && tab === 'render') renderPanel(); }, 1000);
+
+aim(); resize(); applyAll(); renderPanel(); sync();
+$('loading').remove();
+window.__bath = { captureView, S, swatch, tileById, effFocus }; // for testing
+</script>
+</body>
+</html>
