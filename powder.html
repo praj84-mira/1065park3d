@@ -280,19 +280,21 @@ const PATTERNS = {
 };
 
 const DEG = 'https://degournay.com/uploads/colourway/original/18012023125129_panel.jpg';
+// Artistic Tile lot photo of one Patagonia Azul slab on the rack; the slab sits in this part of the photo
+const PAT_SLAB = { url: 'https://cdn.shopify.com/s/files/1/0272/6956/2456/files/SLPATAZLEP2-16062-14-703fcc02-e80f-4ea0-96ce-d67c73e9336e_fb5660f7-0828-4a28-86e2-0097732be2fb.jpg?v=1765321644&width=1600', rect: [.185, .15, .925, .83], size: [120, 74] };
 const TILES = [
   // blue on the plan: the mural wall
-  { id: 'phuljhari', slot: 'walls', name: 'de Gournay Phuljhari', note: 'Chandra on Empire Blue silk · the plan', pat: 'phuljhari', swatchIn: 70, photo: DEG,
+  { id: 'phuljhari', slot: 'walls', name: 'de Gournay Phuljhari', note: 'Chandra on Empire Blue silk · the plan', real: DEG, pat: 'phuljhari', swatchIn: 70, photo: DEG,
     desc: 'de Gournay "Phuljhari" hand-painted silk wallcovering, colourway Chandra on Empire Blue dyed silk: a Mughal-style moonlit night garden — dense trees with tiny pale flowers, a winding silvery river, a moon and gold sparkler-like fireworks in a deep indigo sky. Hung as one continuous mural floor to ceiling, with the soft sheen and fine texture of painted silk; seams are invisible.' },
-  { id: 'phuljhariEmb', slot: 'walls', name: 'Phuljhari, embroidered', note: 'Same scene with raised thread', pat: 'phuljhariEmb', swatchIn: 70, photo: DEG,
+  { id: 'phuljhariEmb', slot: 'walls', name: 'Phuljhari, embroidered', note: 'Same scene with raised thread', real: DEG, pat: 'phuljhariEmb', swatchIn: 70, photo: DEG,
     desc: 'de Gournay "Phuljhari" night-garden mural on deep indigo silk, in the hand-embroidered version: the flowers, leaves, fireworks and moon are raised silk thread and tiny beads that catch the light, on a painted Empire Blue silk ground. Continuous floor to ceiling.' },
   { id: 'inkPaint', slot: 'walls', name: 'Ink-blue paint, no mural', note: 'The other walls\' colour', pat: 'ink', swatchIn: 48,
     desc: 'plain wall painted the same deep ink blue as the other walls, eggshell finish, no wallcovering.' },
-  { id: 'patagoniaWrap', slot: 'walls', name: 'Patagonia Azul, wrapped', note: 'Stone on both walls · ~$120/sf', pat: 'patagonia', swatchIn: 81,
+  { id: 'patagoniaWrap', slot: 'walls', name: 'Patagonia Azul, wrapped', note: 'Stone on both walls · ~$120/sf', real: PAT_SLAB.url, slab: PAT_SLAB, pat: 'patagonia', swatchIn: 81,
     photo: 'https://www.artistictile.com/cdn/shop/files/PLP_Patagonia_Azul_SLPATAZLEP2-2000x2000-1478e37_1024x1024.jpg?v=1769626743',
     desc: 'the same Patagonia Azul quartzite slab as the far wall, wrapping around the corner, polished, book-matched.' },
   // green on the plan: the fixture wall behind toilet + vanity
-  { id: 'patagonia', slot: 'focus', name: 'Patagonia Azul quartzite', note: 'Artistic Tile slab · $120/sf · sold out, inquire', pat: 'patagonia', swatchIn: 81,
+  { id: 'patagonia', slot: 'focus', name: 'Patagonia Azul quartzite', note: 'Artistic Tile slab · $120/sf · sold out, inquire', real: PAT_SLAB.url, slab: PAT_SLAB, pat: 'patagonia', swatchIn: 81,
     photo: 'https://www.artistictile.com/cdn/shop/files/PLP_Patagonia_Azul_SLPATAZLEP2-2000x2000-1478e37_1024x1024.jpg?v=1769626743',
     desc: 'Artistic Tile Limited Edition Patagonia Azul quartzite, polished 3/4" slab, installed floor to ceiling as two book-matched slabs with one vertical seam: a spectacularly variegated stone with large swirls on a bluish-grey ground — silver, taupe, amber, emerald green, teal and plum — and translucent crystalline areas.' },
   { id: 'calacattaGold', slot: 'focus', name: 'Calacatta Gold slab', note: 'The earlier plan', pat: 'calacattaGold', swatchIn: 81,
@@ -326,11 +328,50 @@ function swatch(tile, px = 512, layoutOnly = false){
   const plain = !!(layoutOnly && tile.photo), key = tile.id + px + (plain ? 'p' : ''); if (swatchCache.has(key)) return swatchCache.get(key);
   const was = PLAIN; PLAIN = plain;
   let url = '';
+  const R = tile.real && realImgs.get(tile.real);
   if (tile.img) url = tile.img;
+  else if (R && R.ok) { const c = realCanvas(tile, R.img), o = document.createElement('canvas'); o.width = Math.round(px * wallW(tile) / 96); o.height = px; o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); url = o.toDataURL('image/jpeg', .88); swatchCache.set(key, url); PLAIN = was; return url; }
   else if (tile.pat) { const P = PATTERNS[tile.pat], src = patternCanvas(tile.pat), c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d');
     const s = px / tile.swatchIn / P.ppi, big = px / s * 2; x.save(); x.translate(px/2, px/2); if (P.rot) x.rotate(P.rot); x.scale(s, s);
     x.fillStyle = x.createPattern(src, 'repeat'); x.fillRect(-big, -big, 2*big, 2*big); x.restore(); url = c.toDataURL('image/jpeg', .88); }
   PLAIN = was; swatchCache.set(key, url); return url;
+}
+// which part of de Gournay's scene sits on the wall (fraction of the photo's width, left edge)
+const MURAL_CROPS = { tree: { name: 'Moon & great tree', x: .267 }, palms: { name: 'Palms & lattice', x: .51 }, herons: { name: 'Herons & river', x: 0 } };
+const realImgs = new Map();
+function realImage(url, cb){
+  if (realImgs.has(url)) { const r = realImgs.get(url); if (r.ok) cb(r.img); else r.wait.push(cb); return; }
+  const img = new Image(), r = { ok: false, img, wait: [cb] }; realImgs.set(url, r);
+  img.onload = () => { r.ok = true; r.wait.forEach(f => f(img)); r.wait = []; };
+  img.onerror = () => toast('Could not load the de Gournay image; showing a stand-in');
+  img.src = '/api/img?u=' + encodeURIComponent(url);
+}
+const wallW = tile => tile.slot === 'walls' ? RD : MW;
+function realCanvas(tile, img){
+  const W0 = img.naturalWidth, H0 = img.naturalHeight;
+  if (tile.slab) { // stand the slab upright, take the left part, and book-match it across the wall
+    const [a, b, c2, d] = tile.slab.rect, sx = a * W0, sy = b * H0, sw = (c2 - a) * W0, sh = (d - b) * H0;
+    const ppi = sh / tile.slab.size[1], wallIn = wallW(tile), half = wallIn / 2, cw = Math.round(wallIn * ppi), chh = Math.round(96 * ppi);
+    const up = document.createElement('canvas'); up.width = Math.round(sh); up.height = Math.round(sw); const u = up.getContext('2d'); // rotated slab: 74" wide, 120" tall
+    u.translate(up.width, 0); u.rotate(Math.PI / 2); u.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+    const c = document.createElement('canvas'); c.width = cw; c.height = chh; const x = c.getContext('2d'), top = (up.height - chh) / 2, hw = Math.round(half * ppi);
+    x.drawImage(up, up.width - hw, top, hw, chh, 0, 0, hw, chh);                       // the slab's edge sits at the seam
+    x.save(); x.translate(cw, 0); x.scale(-1, 1); x.drawImage(up, up.width - hw, top, hw, chh, 0, 0, hw, chh); x.restore();
+    x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(hw - 1, 0, 1.5, chh);
+    return c;
+  }
+  const w = Math.round(H0 * 70 / 96), x0 = Math.round(Math.min(W0 - w, (MURAL_CROPS[S.crop] || MURAL_CROPS.tree).x * W0));
+  const c = document.createElement('canvas'); c.width = w; c.height = H0; const x = c.getContext('2d'); x.drawImage(img, x0, 0, w, H0, 0, 0, w, H0);
+  if (tile.id === 'phuljhariEmb') { x.globalCompositeOperation = 'overlay'; x.fillStyle = 'rgba(255,240,210,.12)'; x.fillRect(0, 0, w, H0); }
+  return c;
+}
+function realTex(tile, mat){
+  const key = 'real:' + tile.id + ':' + (tile.slab ? '' : S.crop); if (texCache.has(key)) return texCache.get(key);
+  const t = new THREE.CanvasTexture(patternCanvas(tile.pat)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; texCache.set(key, t);
+  realImage(tile.real, img => { // a new texture (a different-sized image can't be re-uploaded into the old one)
+    const n = new THREE.CanvasTexture(realCanvas(tile, img)); n.colorSpace = THREE.SRGBColorSpace; n.wrapS = n.wrapT = THREE.RepeatWrapping; n.anisotropy = 8;
+    texCache.set(key, n); t.dispose(); swatchCache.forEach((v, k) => { if (k.startsWith(tile.id)) swatchCache.delete(k); }); applyAll(); renderPanel(); });
+  return texCache.get(key);
 }
 function photoTex(tile){ // custom tile from a product photo
   if (texCache.has(tile.id)) return texCache.get(tile.id);
@@ -419,22 +460,22 @@ for (const [lx, lz, inten] of [[45, -32, 1500], [vx, -16, 500]]) { cyl(1.8, 1.8,
 const hemi = new THREE.HemisphereLight('#ffffff', '#cfc9c0', .35); scene.add(hemi);
 
 /* ---------- state ---------- */
-const S = { walls: ls.get('walls', 'phuljhari'), focus: ls.get('focus', 'patagonia'), floor: ls.get('floor', 'checker12') };
+const S = { walls: ls.get('walls', 'phuljhari'), focus: ls.get('focus', 'patagonia'), floor: ls.get('floor', 'checker12'), crop: ls.get('crop', 'tree') };
 let custom = ls.get('custom', []);
 const allTiles = () => [...TILES, ...custom];
 const tileById = id => allTiles().find(t => t.id === id);
 const effFocus = () => tileById(S.focus) || tileById('patagonia');
 function applyTile(mat, tile){
   const P = tile.pat && PATTERNS[tile.pat];
-  const t = P ? patternTex(tile.pat) : photoTex(tile);
-  t.repeat.set(1 / (P ? P.patch[0] : (tile.inches || 12)), 1 / (P ? P.patch[1] : (tile.inches || 12)));
+  const t = tile.real ? realTex(tile) : P ? patternTex(tile.pat) : photoTex(tile);
+  if (tile.real) t.repeat.set(1 / wallW(tile), 1 / 96); else t.repeat.set(1 / (P ? P.patch[0] : (tile.inches || 12)), 1 / (P ? P.patch[1] : (tile.inches || 12)));
   mat.map = t; mat.roughness = P ? P.mat.roughness : .25; mat.metalness = P ? (P.mat.metalness || 0) : 0; mat.needsUpdate = true;
 }
 const floorTile = () => ({ pat: (FLOORS[S.floor] || FLOORS.checker12).pat });
 function applyAll(){
   if (!tileById(S.walls)) S.walls = 'phuljhari'; if (!tileById(S.focus)) S.focus = 'patagonia'; if (!FLOORS[S.floor]) S.floor = 'checker12';
   applyTile(tileMats.walls, tileById(S.walls)); applyTile(tileMats.focus, effFocus()); applyTile(tileMats.floor, floorTile());
-  ls.set('walls', S.walls); ls.set('focus', S.focus); ls.set('floor', S.floor); draw();
+  ls.set('walls', S.walls); ls.set('focus', S.focus); ls.set('floor', S.floor); ls.set('crop', S.crop); draw();
 }
 
 /* ---------- look-around camera (position fixed at the star) ---------- */
@@ -477,7 +518,7 @@ async function sync(){ try { const r = await fetch('/api/data', { cache: 'no-sto
 let who = ls.get('who', '');
 
 /* ---------- photoreal ---------- */
-const tilePayload = t => ({ id: t.id, name: t.name, desc: t.desc, swatch: t.img ? '' : swatch(t, 512, true), photo: t.photo || '' });
+const tilePayload = t => ({ id: t.id, name: t.name, desc: t.desc + (t.real && !t.slab ? ` The section of the scene on this wall is the part centred on: ${(MURAL_CROPS[S.crop] || MURAL_CROPS.tree).name.toLowerCase()}.` : ''), swatch: (t.img || t.real) ? '' : swatch(t, 512, true), photo: t.photo || '' });
 let job = null, extraVal = '';
 async function startRender(body, label){
   if (job) return toast('A render is already running');
@@ -569,7 +610,9 @@ function customForm(slot){
 function renderPanel(){
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === tab));
   panelEl.innerHTML = ''; const P = (...k) => panelEl.append(...k);
-  if (tab === 'walls') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Blue on the plan: the long side wall, floor to ceiling. The 3D mural is a stand-in; the render works from de Gournay’s own photo of Phuljhari.'), tileGrid('walls'), customForm('walls')); }
+  if (tab === 'walls') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Blue on the plan: the mural wall, floor to ceiling. Shown with de Gournay’s own image of Phuljhari, at about the scale it would hang on an 8-foot wall.'), tileGrid('walls'),
+    tileById(S.walls).real ? h('div', {}, h('div', { class: 'lbl' }, 'Which part of the scene'), h('div', { class: 'row' }, Object.entries(MURAL_CROPS).map(([k, v]) => h('button', { class: 'chip' + (S.crop === k ? ' on' : ''), on: () => { S.crop = k; swatchCache.clear(); applyAll(); renderPanel(); } }, v.name)))) : '',
+    customForm('walls')); }
   if (tab === 'focus') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Green on the plan: the wall behind the toilet and the teak console, floor to ceiling, as two book-matched slabs.'), tileGrid('focus'), customForm('focus')); }
   if (tab === 'floor') { P(h('div', { class: 'note', style: 'margin-top:0' }, 'Casablanca Carrara + Bardiglio honed checkerboard from Riad. Size is still open, so both are here.'),
     h('div', { class: 'row', style: 'margin-top:8px' }, Object.entries(FLOORS).map(([k, v]) => h('button', { class: 'chip' + (S.floor === k ? ' on' : ''), on: () => { S.floor = k; applyAll(); renderPanel(); } }, v.name)))); }
