@@ -82,7 +82,7 @@ input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;paddin
  <div id="loading">Building the powder room…</div>
  <header>
   <h1>Powder Room · 13AB</h1>
-  <div class="sub">Standing inside the door, looking at the vanity corner · finishes to scale, room approximate</div>
+  <div class="sub">Pick a viewpoint below · finishes to scale, room approximate</div>
   <div id="views"></div>
  </header>
  <div id="hint">Drag to look around · pinch or scroll to zoom</div>
@@ -97,14 +97,20 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 const ROOM_ID = 'powder';
 /* ---------- plan (inches). x east from the mural wall, z = -(distance north of the stone wall), y up ---------- */
-const MW = 81;        // stone (fixture) wall length, mural wall to the jog
+const MW = 78;        // stone (fixture) wall length, mural wall to the jog
 const RD = 70;        // 5'-9 3/4" mural wall
-const EX = 125;       // east wall with the door (vestibule)
-const JZ = -23;       // jog: the vestibule's south wall
+const EX = 120;       // east wall of the entry alcove, with the door
+const JZ = -17;       // jog: the entry alcove's south wall
+const DOOR = [-66, -30], HINGE_OPEN = Math.PI / 2 - .08;   // 36" door, hinged at the north end, standing open against the alcove's north wall
 const H = 96;         // ceiling (assumed 8'-0")
-const TOILET_X = 19, VAN = [44, 80];
-const STAR = { x: 76, y: 63, z: -62 };
-const HOME = { yaw: 2.3, pitch: -0.16, fov: 72 };
+const TOILET_X = 21, VAN = [42, 78];
+const VIEWS = {
+  door:   { name: 'From the door', pos: { x: 110, y: 63, z: -48 }, home: { yaw: 2.62, pitch: -0.2, fov: 74 } },
+  corner: { name: 'Vanity corner', pos: { x: 74, y: 63, z: -62 }, home: { yaw: 2.3, pitch: -0.16, fov: 72 } },
+  back:   { name: 'Toward the door', pos: { x: 14, y: 63, z: -36 }, home: { yaw: -0.12, pitch: -0.14, fov: 74 } },
+};
+let VIEW = (() => { try { const v = JSON.parse(localStorage.getItem('powder13ab-view')); return VIEWS[v] ? v : 'door'; } catch { return 'door'; } })();
+let STAR = VIEWS[VIEW].pos, HOME = VIEWS[VIEW].home;
 
 /* ---------- small helpers ---------- */
 const $ = id => document.getElementById(id);
@@ -377,19 +383,29 @@ panel(tileMats.walls, 0, 0, 0, -RD);                 // mural wall
 panel(tileMats.focus, MW, 0, 0, 0);                  // stone wall
 panel(MAT.paint, MW, JZ, MW, 0);                     // jog, facing west
 panel(MAT.paint, EX, JZ, MW, JZ);                    // vestibule south wall
-panel(MAT.paint, EX, -RD, EX, JZ);                   // door wall
+panel(MAT.paint, EX, -RD, EX, DOOR[0]); panel(MAT.paint, EX, DOOR[1], EX, JZ); panel(MAT.paint, EX, DOOR[0], EX, DOOR[1], 84, H);   // door wall with the opening
 panel(MAT.paint, 0, -RD, EX, -RD);                   // north wall
 { const c = new THREE.Mesh(new THREE.PlaneGeometry(EX, RD), MAT.ceiling); c.rotation.x = Math.PI/2; c.position.set(EX/2, H, -RD/2); scene.add(c); }
 floorPlane(tileMats.floor, 0, EX, -RD, 0);
-box(1.6, 82, 30, MAT.door, EX - .9, 41, -48);
-box(2, 1.2, 1.2, MAT.brass, EX - 2.2, 36, -36, .3);
-// floating teak console + vessel sink + wall faucet + round halo mirror
+{ const dw = DOOR[1] - DOOR[0], leaf = new THREE.Group(), slab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 82, dw - 1), MAT.door); slab.position.set(0, 41, dw/2); slab.castShadow = true; leaf.add(slab);
+  const knob = new THREE.Mesh(new RoundedBoxGeometry(2, 1.2, 1.2, 3, .3), MAT.brass); knob.position.set(-1.6, 36, dw - 3); leaf.add(knob);
+  leaf.position.set(EX - .8, 0, DOOR[0]); leaf.rotation.y = -HINGE_OPEN; scene.add(leaf);
+  box(1, 84, 1.2, std({ color: '#26324f', roughness: .5 }), EX - .5, 42, DOOR[0] - .6); box(1, 84, 1.2, std({ color: '#26324f', roughness: .5 }), EX - .5, 42, DOOR[1] + .6); box(1, 1.5, dw + 2.4, std({ color: '#26324f', roughness: .5 }), EX - .5, 84, (DOOR[0] + DOOR[1])/2);
+  const out = new THREE.Mesh(new THREE.PlaneGeometry(dw, 84), std({ color: '#d8d2c8', roughness: .9 })); out.rotation.y = -Math.PI/2; out.position.set(EX + 6, 42, (DOOR[0] + DOOR[1])/2); scene.add(out); }
+// floating teak console + Celestine countertop basin + deck-mounted faucet + round halo mirror
 const vx = (VAN[0] + VAN[1])/2, vw = VAN[1] - VAN[0];
 box(vw, 8, 20, MAT.teak, vx, 28, -10, .4);
-box(20, 5, 14, MAT.sink, vx, 34.5, -9.5, 1.2);
-box(17.5, .2, 11.5, std({ color: '#ecebe8', roughness: .2 }), vx, 37.05, -9.5);
-cyl(.5, .5, 7, MAT.brass, vx, 43, -3.5).rotation.x = Math.PI/2; cyl(1.6, 1.6, .6, MAT.brass, vx, 43, -.3).rotation.x = Math.PI/2;
-for (const dx of [-5, 5]) { cyl(1, 1, .5, MAT.brass, vx + dx, 43, -.3).rotation.x = Math.PI/2; box(.6, .6, 2.2, MAT.brass, vx + dx, 43, -1.4); }
+{ // Celestine: 18.1" scalloped bowl, 9.1" foot, 6.5" tall, celadon crackle glaze
+  const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push(new THREE.Vector2(4.55 + (9.05 - 4.55) * Math.pow(t, .55), t * 6.5)); }
+  for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(8.7 - t * 7.9, 6.5 - .3 - Math.pow(t, .5) * 4.8)); }
+  const geo = new THREE.LatheGeometry(pts, 120), pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i), a = Math.atan2(pz, px), k = 1 + .045 * Math.cos(a * 10) * Math.min(1, py / 6.5); pos.setX(i, px * k); pos.setZ(i, pz * k); }
+  geo.computeVertexNormals();
+  const bowl = new THREE.Mesh(geo, std({ color: '#A9C2B2', roughness: .18, side: THREE.DoubleSide })); bowl.position.set(vx, 32, -10.5); bowl.castShadow = true; scene.add(bowl);
+  // deck-mounted single-hole faucet behind the bowl
+  cyl(1.1, 1.3, .6, MAT.brass, vx, 32.3, -1.8); cyl(.55, .55, 13.5, MAT.brass, vx, 39, -1.8);
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(3, .5, 16, 32, Math.PI), MAT.brass); arc.rotation.y = Math.PI/2; arc.position.set(vx, 45.6, -4.8); scene.add(arc);
+  cyl(.5, .45, 3, MAT.brass, vx, 44.2, -7.8); box(.7, 3.2, .7, MAT.brass, vx + 1.4, 38, -1.8); }
 { const ring = new THREE.Mesh(new THREE.CircleGeometry(15.2, 64), MAT.halo); ring.position.set(vx, 62, -.15); ring.rotation.y = Math.PI; scene.add(ring);
   const mir = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, .8, 64), MAT.mirror); mir.rotation.x = Math.PI/2; mir.position.set(vx, 62, -1.2); scene.add(mir); }
 // compact wall-hung toilet + brass flush plate
@@ -422,7 +438,7 @@ function applyAll(){
 }
 
 /* ---------- look-around camera (position fixed at the star) ---------- */
-const look = { ...HOME, ...ls.get('look', {}) };
+const look = { ...HOME, ...(ls.get('view', null) ? ls.get('look', {}) : {}) };
 function aim(){ const dir = new THREE.Vector3(Math.cos(look.pitch) * Math.cos(look.yaw), Math.sin(look.pitch), Math.cos(look.pitch) * Math.sin(look.yaw));
   camera.position.set(STAR.x, STAR.y, STAR.z); camera.lookAt(camera.position.clone().add(dir)); camera.fov = screenFov(); camera.updateProjectionMatrix(); }
 // look.fov is the vertical lens of the 4:3 render frame; narrow (portrait) screens widen so they still show that frame's full width
@@ -481,7 +497,7 @@ async function startRender(body, label){
   } catch (e) { toast(e.message); job = null; renderPanel(); }
 }
 function renderFresh(){ const w = tileById(S.walls), f = effFocus();
-  startRender({ mode: 'fresh', image: captureView(), ar: '4:3', floor: (FLOORS[S.floor] || FLOORS.checker12).desc, walls: tilePayload(w), focus: tilePayload(f), extra: extraVal }, `${w.name} + ${f.name}`); }
+  startRender({ mode: 'fresh', image: captureView(), ar: '4:3', view: VIEW, floor: (FLOORS[S.floor] || FLOORS.checker12).desc, walls: tilePayload(w), focus: tilePayload(f), extra: extraVal }, `${w.name} + ${f.name}`); }
 function renderSwap(base, target){ const w = tileById(S.walls), f = effFocus();
   // keep the other slot as it was in the base render so the record stays truthful
   const keepW = base.walls && tileById(base.walls.id) || w, keepF = base.focus && tileById(base.focus.id) || f;
@@ -534,7 +550,9 @@ let tab = 'walls';
 function openTab(k){ tab = k; sheet.classList.remove('min'); renderPanel(); }
 TABS.forEach(([k, n, c]) => $('tabs').append(h('button', { class: 'tab', 'data-k': k, on: () => openTab(k) }, c ? h('i', { style: 'background:' + c }) : '', n)));
 const vb = $('views');
-vb.append(h('a', { class: 'vbtn', href: '/' }, '← Living room'), h('a', { class: 'vbtn', href: '/bath.html' }, 'Primary bath'), h('button', { class: 'vbtn', on: () => { Object.assign(look, HOME); ls.set('look', look); aim(); draw(); } }, '★ Reset view'), h('button', { class: 'vbtn hot', on: renderFresh }, '✨ Photoreal'));
+vb.append(h('a', { class: 'vbtn', href: '/' }, '← Living room'), h('a', { class: 'vbtn', href: '/bath.html' }, 'Primary bath'), ...Object.entries(VIEWS).map(([k, v]) => h('button', { class: 'vbtn' + (k === VIEW ? ' hot' : ''), 'data-view': k, on: () => setView(k) }, v.name)), h('button', { class: 'vbtn', on: () => { Object.assign(look, HOME); ls.set('look', look); aim(); draw(); } }, '↺ Reset'), h('button', { class: 'vbtn hot', on: renderFresh }, '✨ Photoreal'));
+function setView(k){ VIEW = k; STAR = VIEWS[k].pos; HOME = VIEWS[k].home; ls.set('view', k); Object.assign(look, HOME); ls.set('look', look); aim(); draw();
+  document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('hot', b.dataset.view === k)); }
 const panelEl = $('panel');
 function tileGrid(slot){
   return h('div', { class: 'tiles' }, allTiles().filter(t => t.slot === slot).map(t => {

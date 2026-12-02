@@ -30,16 +30,21 @@ Vanity: ${v || 'a floating flat-front white lacquer double vanity with a white q
     light: 'soft, natural light from recessed ceiling lights and a warm fill, gentle falloff into corners, soft contact shadows under the floating vanity, realistic reflections in the glass, mirrors and polished tile',
   },
   powder: {
-    room: `The room: powder room of a pre-war Park Avenue apartment in New York, about 6'-9" wide and 5'-10" deep, 8'-0" ceiling. The camera stands just inside, looking toward the far corner.
-Far wall (ahead and to the left): a floating teak console vanity nearest on the left, with a white rectangular vessel sink, a wall-mounted faucet and a 28" round halo-lit mirror above it; then a compact wall-hung toilet in the far corner.
-Right-hand wall: the long side wall, with nothing on it but the wallcovering.
-The other walls (behind and beside the camera) are painted deep ink blue.`,
+    room: v => `The room: an L-shaped powder room in a pre-war Park Avenue apartment in New York, 8'-0" ceiling. The main area is about 6'-6" wide and 5'-10" deep. Beside it is an entry alcove about 3'-6" wide and 4'-5" deep, where the door is, so the wall steps in where the alcove meets the main area.
+The stone wall (the main area's long back wall): a compact wall-hung toilet in the corner by the mural wall, then a floating teak console vanity running to the corner where the wall steps in to form the alcove. On the console sits the London Basin Company "Celestine" basin with a deck-mounted faucet behind it, and above it a 28" round halo-lit mirror.
+The mural wall is the main area's short end wall opposite the alcove. All other walls, including the alcove, are deep ink blue. The alcove's end wall holds a 36" door that swings into the alcove; it stands fully open against the alcove side wall.
+${{
+  door: 'The camera stands in the entry alcove just inside the door, looking diagonally into the room: the alcove floor and the corner where the wall steps in are in the near left foreground, the stone wall with the vanity and toilet runs along the left, and the mural wall is straight ahead at the far end.',
+  corner: 'The camera stands where the alcove opens into the main area, looking into the far corner: the vanity is nearest on the left, the toilet in the far corner, the mural wall on the right.',
+  back: 'The camera stands by the mural wall near the toilet, looking back toward the entry: the alcove and its open door are ahead, the ink-blue walls around them, and the end of the stone wall and the vanity on the right. The mural is behind the camera and not visible.',
+}[v] || ''}`,
     zones: {
-      walls: 'the wallcovering on the right-hand side wall, floor to ceiling, edge to edge',
+      walls: 'the wallcovering on the mural wall (the end wall opposite the alcove), floor to ceiling, edge to edge',
       focus: 'the stone on the far wall behind the toilet and vanity, floor to ceiling, around the round mirror',
     },
     fixed: v => `3) Floor: ${v || 'honed marble checkerboard of white Casablanca Carrara and grey Bardiglio, 12"x12" squares laid straight'}.
-Vanity: a family teak console (about 36" wide, 20" deep, 8" thick) floating at counter height, with a white rectangular vessel sink, an unlacquered-brass wall-mounted faucet and a brass flush plate for the wall-hung toilet. The round mirror has a soft halo glow behind it.`,
+Vanity: a family teak console (about 36" wide, 20" deep, 8" thick) floating at counter height. On it, the London Basin Company "Celestine" countertop basin: a round 18" (460 mm) porcelain bowl, 6.5" tall on a 9" foot, with a softly scalloped, flower-like rim, in a celadon crackle glaze (soft greeny-blue with fine crackle lines). A tall single-hole unlacquered-brass faucet is mounted on the console top behind the basin, its spout arching over the bowl; no wall-mounted faucet. Brass flush plate for the wall-hung toilet. The round mirror has a soft halo glow behind it.`,
+    refs: [{ url: 'https://www.londonbasincompany.com/app/uploads/2022/06/Celestine3.jpg', label: 'the Celestine basin that sits on the teak console (copy its shape, scalloped rim and celadon crackle glaze)' }],
     light: 'warm, intimate evening light from the halo mirror and a recessed ceiling light, deeper shadows in the corners, soft reflections in the polished stone and the silk wallcovering',
   },
 };
@@ -76,7 +81,8 @@ export default async function handler(req, res) {
       if (JSON.stringify(b).length > MAX_BODY) return res.status(413).json({ error: 'Request too large' });
       const walls = tileIn(b.walls), focus = tileIn(b.focus);
       if (!walls.desc || !focus.desc) return res.status(400).json({ error: 'Pick a wall tile and an accent tile' });
-      const by = clean(b.by, 40), extra = clean(b.extra, 400), room = b.room === 'powder' ? 'powder' : 'primary', R = ROOMS[room];
+      const by = clean(b.by, 40), extra = clean(b.extra, 400), room = b.room === 'powder' ? 'powder' : 'primary', R = ROOMS[room], view = clean(b.view, 20);
+      const roomText = typeof R.room === 'function' ? R.room(view) : R.room;
       const images = []; let prompt, parent = null, mode;
 
       if (b.mode === 'swap') {
@@ -98,17 +104,19 @@ Keep everything else in image 1 exactly as it is: camera, framing, the other wal
         const img = String(b.image || '');
         if (!/^data:image\/(jpeg|png);base64,/.test(img)) return res.status(400).json({ error: 'Missing view capture' });
         images.push(img);
-        const wl = await tileImages(walls, 'shower-wall tile', images);
-        const fl = await tileImages(focus, 'accent-wall tile', images);
+        const wl = await tileImages(walls, room === 'powder' ? 'mural-wall finish' : 'shower-wall tile', images);
+        const fl = await tileImages(focus, room === 'powder' ? 'stone-wall slab' : 'accent-wall tile', images);
+        const refLines = [];
+        for (const rf of R.refs || []) { const d = await photoData(rf.url); if (d) { images.push(d); refLines.push(`Image ${images.length} shows ${rf.label}.`); } }
         const vanity = clean(b.vanity, 200), floor = clean(b.floor, 300);
         prompt = `Create a real photograph of this room, shot for Architectural Digest by an interiors photographer on a full-frame camera with a 20mm lens from the doorway.
 Image 1 is a rough grey 3D blockout. Use it ONLY for the camera position, framing and the layout: where each wall, the vanity, sinks, mirrors, toilet, glass and fixtures are and how big they are. Do NOT copy its look: its flat colours, plastic shading, lighting and simplified textures are placeholders. Every surface must be re-made as real material photographed in real light. Do not add windows, niches, benches, doors or fixtures that are not in image 1.
-${R.room}
+${roomText}
 The wall finishes are the point of this photo. Get each one right in size, layout, joint width and colour, finish and pattern, at true real-world scale, following the wall planes in perspective.
 1) ${R.zones.walls[0].toUpperCase() + R.zones.walls.slice(1)}: ${walls.desc}
 2) ${R.zones.focus[0].toUpperCase() + R.zones.focus.slice(1)}: ${focus.desc}
 ${R.fixed(room === 'powder' ? floor : vanity)}
-${[...wl, ...fl].join('\n')}
+${[...wl, ...fl, ...refLines].join('\n')}
 Light and finish: ${R.light}, visible joint recess and natural variation in the material. It must read as an unretouched photograph, not a 3D render: no CG glow, no plastic sheen, no over-smooth surfaces. No people, no text, no watermark.${extra ? '\nAdditional direction from the owner: ' + extra : ''}`;
       }
 
