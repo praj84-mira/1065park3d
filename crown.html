@@ -35,7 +35,7 @@ p{margin:8px 0 0}
 <header>
   <a href="/">← 1065 Park living room</a> · <a href="/kitchen.html">Kitchen</a>
   <h1>Crown molding: four stepped profiles</h1>
-  <p class="lede">The same living-room corner with each molding installed tight to the ceiling, shallow side on the wall and wide side across the ceiling, no LED. H is the drop down the wall, P the reach across the ceiling. Each render sits above its cross-section, drawn from the vendor drawings. Click a render to see it full size.</p>
+  <p class="lede">Top: the full room height (8-ft ceiling, 36 × 84\" door with 3-1/2\" casing). Bottom: a close-up of the same corner. Each molding is installed tight to the ceiling, shallow side on the wall and wide side across the ceiling, no LED. H is the drop down the wall, P the reach across the ceiling. Each render sits above its cross-section, drawn from the vendor drawings. Click a render to see it full size.</p>
 </header>
 <main id="grid"></main>
 <section class="notes">
@@ -56,7 +56,8 @@ p{margin:8px 0 0}
     {n: 4, name: 'DuraKwik Stone New York 2-Step #3068', sub: 'Home Depot', H: '2-1/2"', P: '6-1/2"', steps: '2 levels, 1 riser', ok: true}];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   document.getElementById('grid').innerHTML = M.map(m => `<article>
-    <a href="/crown/render-${m.n}.jpg" target="_blank" rel="noopener"><img src="/crown/render-${m.n}.jpg" alt="${esc(m.name)} in a ceiling corner" loading="lazy" width="2000" height="1342"></a>
+    <a href="/crown/wide-${m.n}.jpg" target="_blank" rel="noopener"><img src="/crown/wide-${m.n}.jpg" alt="${esc(m.name)}, full room height" loading="lazy" width="2000" height="1342"></a>
+    <a href="/crown/render-${m.n}.jpg" target="_blank" rel="noopener"><img src="/crown/render-${m.n}.jpg" alt="${esc(m.name)} in a ceiling corner, close-up" loading="lazy" width="2000" height="1342" style="border-top:2px solid var(--card)"></a>
     <div class="body">
       <h2>${m.n}. ${esc(m.name)}<span class="tag ${m.ok ? 'ok' : 'pre'}">${m.ok ? 'Exact profile' : 'Preliminary'}</span></h2>
       <div class="dims">H ${esc(m.H)} × P ${esc(m.P)} · ${esc(m.steps)}</div>
