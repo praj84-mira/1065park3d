@@ -171,6 +171,8 @@ const status = t => { $('#status').textContent = t; };
 const AGA_URL = 'https://www.agarangeusa.com/elise/ranges/product/aga-elise-36/color/white/model/36-induction';
 const FD_URL = 'https://www.flooranddecor.com/engineered-hardwood-wood/louie-herringbone-white-oak-wire-brushed-engineered-hardwood-101457992.html';
 const FD_IMG = 'https://i8.amplience.net/i/flooranddecor/101457992_louie-herringbone-white-oak-wire-brushed-engineered-hardwood_display?fmt=jpg&qlt=85&w=1600';
+const DT_URL = 'https://www.daltile.com/products/slab/natural-quartzite-natural-stone-slab/taj-mahal';
+const DT_IMG = 'https://s7d9.scene7.com/is/image/daltile/DAL_Q801_TajMahal_Quartzite_Slab_01?wid=2400&qlt=88';
 const ELISE = [['White','#f1efe9',.22,'classic'],['Gloss Black','#141414',.08,'classic'],['Indigo','#2a3245',.2,'classic'],['Cornwall Green','#2e4638',.2,'classic'],['Matte Black','#1f1f1f',.6,'classic'],['Stainless Steel','#c2c4c6',.3,'metal'],
   ['Slate','#5d6468',.2,'soho'],['Stone Blue','#8ea1ae',.2,'soho'],['Mineral Green','#6f8377',.2,'soho'],['Fawn','#b8a48b',.2,'soho'],['Piccadilly Red','#9a1e25',.18,'soho'],['Salcombe Blue','#1f3c5e',.18,'soho'],['Cranberry','#6a1d2b',.18,'soho'],['Carnaby Blue','#2b5c8c',.18,'soho']];
 const RANGES = ELISE.map(([n, c, r, line]) => ({name: 'AGA ' + n, kind: line === 'metal' ? 'metal' : 'enamel', color: c, rough: r, line}));
@@ -192,6 +194,7 @@ const WOODS = [
   {name:'White oak, smoked', kind:'wood', color:'#8a6c4f', color2:'#5a4330', rough:.55},
   {name:'Walnut', kind:'wood', color:'#73513a', color2:'#45301f', rough:.5}];
 const STONES = [
+  ...[['polished', .12], ['honed', .42], ['leathered', .6]].map(([fin, r]) => ({name: `Taj Mahal quartzite, ${fin} (Daltile Q801)`, kind: 'stone', color: '#e8dccb', color2: '#b49b78', vein: .7, rough: r, photo: DT_IMG, scale: 126, ar: 1.725, mirror: 1, link: DT_URL, note: `Daltile Taj Mahal Q801 natural quartzite, ${fin}, 2 or 3 cm; slabs vary, so pick yours at the yard`})),
   {name:'Calacatta, polished', kind:'stone', color:'#f2efea', color2:'#8b8782', vein:1, rough:.1},
   {name:'Calacatta, honed', kind:'stone', color:'#efebe5', color2:'#8f8a84', vein:1, rough:.42},
   {name:'Carrara, honed', kind:'stone', color:'#e7e7e5', color2:'#9fa2a7', vein:.55, rough:.4},
@@ -230,7 +233,7 @@ const SLOTS = {
   perimeter:{name:'Perimeter cabinets', list:[...PAINTS,...MATCHES,...WOODS], def:'White Snow (SW 9541)', note:"Scherr's Shaker 400, custom painted"},
   pantry:{name:'Pantry cabinets', list:[...PAINTS,...MATCHES,...WOODS], def:'Sea Mariner (SW 9640)', note:"Scherr's Shaker 400, custom painted"},
   oak:{name:'Island, fridge and bench cabinets', list:[...WOODS,...PAINTS,...MATCHES], def:'White oak, natural', note:"Scherr's, white oak"},
-  counter:{name:'Countertops', list:STONES, def:'Calacatta, polished', note:''},
+  counter:{name:'Countertops', list:STONES, def:'Taj Mahal quartzite, polished (Daltile Q801)', note:''},
   splash:{name:'Backsplash', list:[...TILES,...STONES], def:'Match counter (slab)', note:''},
   floor:{name:'Floor', list:PLANKS, def:'Louie herringbone, white oak (Floor & Decor)', note:''},
   range:{name:'Range: AGA Elise 36" induction', list:RANGES, def:'AGA White', note:'Colors approximate (AGA publishes no color values); check against AGA swatches', link: AGA_URL},
@@ -305,11 +308,11 @@ function defaultItems(){ return [
  IT('p10','wall','Upper 30" (item 28)',218,174,30,15,40,'N','pantry','door2','','REV2',{y:54.5}),
  IT('p11','wall','Upper 15" (item 27)',248,174,15,15,40,'N','pantry','door','','REV2',{y:54.5})]; }
 function presetOf(slot, name){ return SLOTS[slot].list.find(p => p.name === name) || SLOTS[slot].list[0]; }
-function slotFromPreset(slot, p){ return {preset:p.name, color:p.color||'#ffffff', color2:p.color2||'', rough:p.rough ?? .5, scale:p.scale||0, photo: p.photo ? {url: '/api/img?u=' + encodeURIComponent(p.photo), id: null, from: p.photo} : null, link: p.link || SLOTS[slot].link || '', note: p.note || SLOTS[slot].note || '', ...(CAB_SLOTS.includes(slot) ? {style: 'shaker'} : {}), ...(slot === 'range' ? {trim: 'Brushed nickel'} : {})}; }
+function slotFromPreset(slot, p){ return {preset:p.name, color:p.color||'#ffffff', color2:p.color2||'', rough:p.rough ?? .5, scale:p.scale||0, photo: p.photo ? {url: '/api/img?u=' + encodeURIComponent(p.photo), id: null, from: p.photo, ar: p.ar || 1, mirror: p.mirror || 0} : null, link: p.link || SLOTS[slot].link || '', note: p.note || SLOTS[slot].note || '', ...(CAB_SLOTS.includes(slot) ? {style: 'shaker'} : {}), ...(slot === 'range' ? {trim: 'Brushed nickel'} : {})}; }
 function presetSwap(k, p){ const keep = S.fin[k] || {}; const n = slotFromPreset(k, p); return {...n, link: p.link || keep.link || n.link, note: p.note || (keep.paint ? n.note : keep.note) || n.note, style: keep.style || n.style, styleRef: keep.styleRef, trim: keep.trim || n.trim}; }
 function defaultState(){
   const fin = {}; for (const k in SLOTS) fin[k] = slotFromPreset(k, presetOf(k, SLOTS[k].def));
-  return {v:4, fin, style:'shaker', hw:'bar', splash:'mid', floorDir:'x', plankW:7, items:defaultItems()};
+  return {v:5, fin, style:'shaker', hw:'bar', splash:'mid', floorDir:'x', plankW:7, items:defaultItems()};
 }
 let S = defaultState();
 
@@ -472,7 +475,9 @@ function buildMat(slot, variant = ''){
   if (slot === 'splash' && p.kind === 'match'){ f = S.fin.counter; p = presetOf('counter', f.preset); }
   const m = new THREE.MeshPhysicalMaterial({color:f.color, roughness:f.rough, metalness:0});
   if (f.photo && f.photo.url && !failedPhoto.has(f.photo.url)){
-    const sc = f.scale || 24; m.map = rep(loadPhoto(f.photo.url), sc, sc, slot === 'floor' && S.floorDir === 'z'); m.color.set('#ffffff');
+    const sc = f.scale || 24; m.map = rep(loadPhoto(f.photo.url), sc, sc / (f.photo.ar || 1), slot === 'floor' && S.floorDir === 'z'); m.color.set('#ffffff');
+    if (f.photo.mirror){ m.map.wrapS = m.map.wrapT = THREE.MirroredRepeatWrapping; }
+    if (p.kind === 'stone' && f.rough < .2){ m.clearcoat = .6; m.clearcoatRoughness = .06; }
     if (slot === 'floor'){ m.roughness = Math.max(f.rough, .5); }
   } else if (p.kind === 'wood'){
     const key = 'w' + f.color + f.color2 + (p.rift||0); const cv = texFor(key, () => woodCanvas(f.color, f.color2 || p.color2, p.rift));
@@ -939,6 +944,7 @@ function migrate(st){
     st.fin.floor = d.fin.floor; for (const k of CAB_SLOTS) if (!st.fin[k].style) st.fin[k].style = st.style || 'shaker';
     const r = st.items.find(i => i.id === 'e2'); if (r){ r.slot = 'range'; r.h = 36; r.label = 'AGA Elise 36" induction'; }
     st.v = 4; }
+  if (st.v < 5){ if (!st.fin.counter || st.fin.counter.preset === 'Calacatta, polished') st.fin.counter = defaultState().fin.counter; st.v = 5; }
   return st;
 }
 function restore(json){ S = migrate(JSON.parse(json)); for (const k in MATS){ MATS[k].dispose(); delete MATS[k]; } rebuildAll(); if (!S.items.some(i => i.id === selId)) selId = null; renderPanels(); }
