@@ -186,13 +186,17 @@ const PAINTS = [
   {name:'Greige', kind:'paint', color:'#b9b0a2', rough:.42},
   {name:'Sage', kind:'paint', color:'#8d9a83', rough:.42},
   {name:'Ink', kind:'paint', color:'#25292f', rough:.42},
+  {name:'Sage (door sample, approx.)', kind:'paint', color:'#b6bfae', rough:.42},
+  {name:'Navy (door sample, approx.)', kind:'paint', color:'#2b3342', rough:.42},
   {name:'Custom paint', kind:'paint', color:'#cfc7b8', rough:.42}];
 const WOODS = [
   {name:'White oak, natural', kind:'wood', color:'#cdb28e', color2:'#a98b66', rough:.55},
   {name:'White oak, rift', kind:'wood', color:'#cfb592', color2:'#ab8e6a', rough:.5, rift:1},
   {name:'White oak, bleached', kind:'wood', color:'#dccab0', color2:'#b9a283', rough:.55},
   {name:'White oak, smoked', kind:'wood', color:'#8a6c4f', color2:'#5a4330', rough:.55},
-  {name:'Walnut', kind:'wood', color:'#73513a', color2:'#45301f', rough:.5}];
+  {name:'Walnut', kind:'wood', color:'#73513a', color2:'#45301f', rough:.5},
+  {name:'Cherry, weathered gray (door sample)', kind:'wood', color:'#a8937b', color2:'#7c6a58', rough:.5},
+  {name:'Cherry, dark brown (door sample)', kind:'wood', color:'#4b3b33', color2:'#2d231e', rough:.5}];
 const STONES = [
   ...[['polished', .12], ['honed', .42], ['leathered', .6]].map(([fin, r]) => ({name: `Taj Mahal quartzite, ${fin} (Daltile Q801)`, kind: 'stone', color: '#e8dccb', color2: '#b49b78', vein: .7, rough: r, photo: DT_IMG, scale: 126, ar: 1.725, mirror: 1, link: DT_URL, note: `Daltile Taj Mahal Q801 natural quartzite, ${fin}, 2 or 3 cm; slabs vary, so pick yours at the yard`})),
   {name:'Calacatta, polished', kind:'stone', color:'#f2efea', color2:'#8b8782', vein:1, rough:.1},
@@ -242,7 +246,7 @@ const SLOTS = {
   hardware:{name:'Hardware and faucet', list:METALS, def:'Unlacquered brass', note:'Assumed'},
   upholstery:{name:'Banquette upholstery', list:FABRICS, def:'Oatmeal linen', note:'Assumed'},
   appliance:{name:'Appliances', list:METALS, def:'Stainless', note:''}};
-const STYLES = [['shaker','Shaker 400'],['slim','Slim shaker'],['slab','Slab'],['fluted','Fluted'],['bead','Beadboard shaker']];
+const STYLES = [['shaker','Shaker 400'],['stepped','Stepped shaker'],['mitered','Mitered, stepped'],['slim','Slim shaker'],['slab','Slab'],['fluted','Fluted'],['bead','Beadboard shaker']];
 const HWS = [['bar','Bar pulls'],['knob','Knobs'],['cup','Cups + knobs'],['none','No pulls']];
 const SPLASH = [['4in','4" ledge'],['mid','To uppers'],['full','Full height']];
 const FLOORS = [['x','Along kitchen (E–W)'],['z','Across (N–S)'],['w5','5" planks'],['w7','7" planks'],['w9','9" planks']];
@@ -549,16 +553,34 @@ function pull(g, cx, cy, z, orient, len, kind){
   else { cyl(g, .25, L, cx, cy, z + 1.2, null, 'hardware', 'y', 14); cyl(g, .2, 1.2, cx, cy - L/2 + .6, z + .6, null, 'hardware', 'z', 10); cyl(g, .2, 1.2, cx, cy + L/2 - .6, z + .6, null, 'hardware', 'z', 10); }
 }
 const styleOf = slot => (S.fin[slot] && S.fin[slot].style) || S.style;
+function miterFrame(g, x, y, w, h, z, r, slot){
+  const parts = [[[0,0],[w,0],[w-r,r],[r,r]], [[0,h],[r,h-r],[w-r,h-r],[w,h]], [[0,0],[r,r],[r,h-r],[0,h]], [[w,0],[w,h],[w-r,h-r],[w-r,r]]];
+  parts.forEach((pts, i) => {
+    const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), {depth: .67, bevelEnabled: true, bevelThickness: .04, bevelSize: .05, bevelSegments: 1, curveSegments: 1});
+    const pos = geo.attributes.position, uv = geo.attributes.uv, rail = i < 2;
+    for (let k = 0; k < pos.count; k++){ const px = pos.getX(k) + x, py = pos.getY(k) + y; uv.setXY(k, rail ? py : px, rail ? px : py); }
+    const m = new THREE.Mesh(geo, mat(slot)); m.userData.slot = slot; m.position.set(x, y, z + .04); m.castShadow = m.receiveShadow = true; g.add(m);
+  });
+}
+function stepAndPanel(g, x, y, w, h, z, r, slot){
+  const s = .55, ix = x + r, iy = y + r, iw = w - 2 * r, ih = h - 2 * r;
+  bx(g, ix, iy, z, s, ih, .5, null, slot); bx(g, ix + iw - s, iy, z, s, ih, .5, null, slot);
+  bx(g, ix + s, iy, z, iw - 2 * s, s, .5, null, slot); bx(g, ix + s, iy + ih - s, z, iw - 2 * s, s, .5, null, slot);
+  bx(g, ix + s, iy + s, z, iw - 2 * s, ih - 2 * s, .3, null, slot);
+}
 function styledFront(g, x, y, w, h, z, slot){
   const st = styleOf(slot), T = .75;
   if (st === 'slab' || st === 'fluted' || w < 7 || h < 7){ bx(g, x, y, z, w, h, T, null, slot, st === 'fluted' ? 'flute' : ''); return; }
+  if (st === 'mitered'){ const r = Math.min(2.75, w / 4, h / 4); miterFrame(g, x, y, w, h, z, r, slot); stepAndPanel(g, x, y, w, h, z, r, slot); return; }
+  if (st === 'stepped'){ const r = Math.min(2.25, w / 4, h / 4); bx(g, x, y, z, r, h, T, null, slot); bx(g, x + w - r, y, z, r, h, T, null, slot); bx(g, x + r, y, z, w - 2*r, r, T, null, slot); bx(g, x + r, y + h - r, z, w - 2*r, r, T, null, slot); stepAndPanel(g, x, y, w, h, z, r, slot); return; }
   const r = st === 'slim' ? 1.25 : 2.5;
   bx(g, x, y, z, r, h, T, null, slot); bx(g, x + w - r, y, z, r, h, T, null, slot);
   bx(g, x + r, y, z, w - 2*r, r, T, null, slot); bx(g, x + r, y + h - r, z, w - 2*r, r, T, null, slot);
   bx(g, x + r, y + r, z, w - 2*r, h - 2*r, .4, null, slot, st === 'bead' ? 'bead' : '');
 }
 function glassFront(g, x, y, w, h, z, slot){
-  const r = styleOf(slot) === 'slim' || styleOf(slot) === 'slab' ? 1.25 : 2.25, T = .75;
+  const sty = styleOf(slot), r = sty === 'slim' || sty === 'slab' ? 1.25 : sty === 'mitered' ? 2.75 : 2.25, T = .75;
+  if (sty === 'mitered'){ miterFrame(g, x, y, w, h, z, r, slot); bx(g, x + r, y + r, z + .3, w - 2*r, h - 2*r, .15, STD.glass); return; }
   bx(g, x, y, z, r, h, T, null, slot); bx(g, x + w - r, y, z, r, h, T, null, slot);
   bx(g, x + r, y, z, w - 2*r, r, T, null, slot); bx(g, x + r, y + h - r, z, w - 2*r, r, T, null, slot);
   bx(g, x + r, y + r, z + .3, w - 2*r, h - 2*r, .15, STD.glass);
