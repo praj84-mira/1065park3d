@@ -45,11 +45,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
     <button class="btn" id="move" aria-pressed="false" title="Turn on to drag items">Move items</button>
     <button class="btn" id="undo" title="Undo (Ctrl+Z)">Undo</button>
     <button class="btn" id="redo" title="Redo">Redo</button>
-    <select class="btn" id="aimode" aria-label="AI render mode" title="How strictly the AI render follows the model">
-      <option value="exact">Exact layout</option><option value="depth">Layout, softer look</option><option value="creative">Creative (uses product photos, may change layout)</option>
-    </select>
-    <button class="btn hot" id="ai" title="AI photo of this view, about a minute">✨ AI photoreal</button>
-    <button class="btn" id="render" title="Ray-traced in your browser; sharpens over a minute or two">Ray-trace</button>
+    <button class="btn hot" id="render" title="Ray-traced from your exact model; sharpens over a minute or two">Photoreal (ray-trace)</button>
     <button class="btn" id="shot">Save image</button>
   </div>
 </header>
@@ -144,7 +140,7 @@ aside{border-left:1px solid var(--line);background:var(--panel);display:grid;gri
     <div class="row"><span>Name</span><input type="text" id="schname" placeholder="e.g. Oak island, soapstone"></div>
     <p><button class="mini" id="schsave">Save current as scheme</button> <button class="mini" id="reset">Reset to drawings</button></p>
     <div id="schlist"></div>
-    <h3>Renders</h3><div id="rlist" style="display:grid;gap:8px"></div>
+
     <p class="note" id="savestate"></p>
   </div>
 </aside>
@@ -776,10 +772,10 @@ function buildShell(root){
     grp.position.set(s.a[0], 0, s.a[1]); grp.rotation.y = -Math.atan2(s.t[1], s.t[0]);
     const ops = OPENINGS.filter(o => o.seg === s.i).sort((p, q) => p.a - q.a);
     let u = -T; const pieces = [];
-    for (const o of ops){ pieces.push([u, o.a, 0, CEIL]); pieces.push([o.a, o.b, 0, o.bot]); pieces.push([o.a, o.b, o.top, CEIL]); u = o.b; }
+    for (const o of ops){ if (o.a > 0) pieces.push([u, o.a, 0, CEIL]); pieces.push([o.a, o.b, 0, o.bot]); pieces.push([o.a, o.b, o.top, CEIL]); u = o.b; }
     pieces.push([u, s.L + T, 0, CEIL]);
     for (const [a, b, y1, y2] of pieces) bx(grp, a, y1, -T, b - a, y2 - y1, T, null, 'walls');
-    { let u0 = -T; for (const o of ops.filter(o => o.bot === 0)){ bx(grp, u0, 0, -.01, o.a - u0, 4.5, .6, null, 'walls'); u0 = o.b; } bx(grp, u0, 0, -.01, s.L + T - u0, 4.5, .6, null, 'walls'); }
+    { let u0 = -T; for (const o of ops.filter(o => o.bot === 0)){ if (o.a > 0) bx(grp, u0, 0, -.01, o.a - u0, 4.5, .6, null, 'walls'); u0 = o.b; } bx(grp, u0, 0, -.01, s.L + T - u0, 4.5, .6, null, 'walls'); }
     for (const o of ops){ if (!o.win){ continue; }
       const W = o.b - o.a, H = o.top - o.bot; bx(grp, o.a - .5, o.bot - .75, -T, W + 1, .75, T + 1.25, null, 'counter');
       const f = 1.75, cz = -T / 2 - .5; bx(grp, o.a, o.bot, cz, f, H, 1.5, STD.frame); bx(grp, o.b - f, o.bot, cz, f, H, 1.5, STD.frame); bx(grp, o.a, o.top - f, cz, W, f, 1.5, STD.frame); bx(grp, o.a, o.bot, cz, W, f, 1.5, STD.frame);
@@ -900,111 +896,9 @@ async function startPT(){
 }
 function stopPT(){
   if (pt.savedEnv){ scene.environment = pt.savedEnv; scene.environmentIntensity = .55; pt.savedEnv = null; }
-  pt.on = false; $('#render').textContent = 'Ray-trace'; dirtyFrame();
+  pt.on = false; $('#render').textContent = 'Photoreal (ray-trace)'; dirtyFrame();
 }
 $('#render').onclick = () => { if (pt.on){ stopPT(); status('Render stopped.'); } else startPT(); };
-
-/* ---------- AI photoreal (server, Replicate) ---------- */
-const STYLE_DESC = {shaker: 'Shaker: square 5-piece door, 2.5" flat frame, flat recessed center panel', slim: 'slim Shaker: 1.25" narrow flat frame, flat recessed panel', slab: 'flat slab door, no frame', fluted: 'slab door with vertical fluted (reeded) face',
-  bead: 'Shaker frame with a beadboard (vertical V-groove) center panel', stepped: 'square-cornered 2.25" flat frame with a small stepped moulding down to a flat recessed panel', mitered: '2.75" frame with mitered 45-degree corners and a small stepped moulding down to a flat recessed panel',
-  cherrymiter: 'five-piece door with mitered 45-degree corners, a thin beaded outer edge, about a 2.5" flat frame and a small stepped moulding down to a flat recessed panel (like the cherry reference door)',
-  navymiter: 'five-piece door with mitered 45-degree corners, a raised bead lip around the outer edge, a wide (about 3.25") flat frame and a fine square step down to a flat recessed panel (like the navy reference door)'};
-function finishName(k){ const f = S.fin[k], p = presetOf(k, f.preset); if (p.kind === 'matchrange') return 'painted to match the range color'; return (f.paint ? `${f.paint.brand} ${f.paint.name}${f.paint.code ? ' ' + f.paint.code : ''}` : f.preset) + (p.kind === 'match' ? '' : ` (${f.color})`); }
-function finishDesc(){
-  const hw = {bar: 'bar pulls', knob: 'round knobs', cup: 'cup pulls on drawers and knobs on doors', none: 'no visible pulls'}[S.hw];
-  const r = S.fin.range, rp = presetOf('range', r.preset);
-  return [
-    ...CAB_SLOTS.map(k => `${SLOTS[k].name}: ${finishName(k)}, doors are ${STYLE_DESC[styleOf(k)]}`),
-    `Cabinet hardware: ${hw} in ${S.fin.hardware.preset}; faucet in the same finish`,
-    `Countertops: ${S.fin.counter.preset}`,
-    `Backsplash: ${presetOf('splash', S.fin.splash.preset).kind === 'match' ? 'the same stone as the counters, as a slab' : S.fin.splash.preset}, ${{'4in': '4-inch ledge', mid: 'up to the upper cabinets', full: 'full height to the ceiling'}[S.splash]}`,
-    `Floor: ${S.fin.floor.preset}${presetOf('floor', S.fin.floor.preset).kind === 'herring' ? ', 5x24-inch planks in herringbone' : ''}`,
-    `Range: AGA Elise 36-inch induction range in ${r.preset.replace('AGA ', '')}${rp.line === 'soho' ? ' with a stainless steel control panel' : ''}, black ceramic glass induction top, single oven door with a towel-bar handle, cross-shaped knurled knobs, handle and knobs in ${r.trim}`,
-    `Range hood: ${finishName('hood')}`, `Walls and ceiling: ${finishName('walls')}`, `Banquette cushions: ${S.fin.upholstery.preset}`,
-    'Upper cabinets with glass doors over the dishwasher run; open oak shelves in front of the column by the sink'].join('. ') + '.';
-}
-function colorWords(hex){
-  const [r, g, b] = hex2(hex).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-  let h = 0; if (d){ h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
-  const L = l > .9 ? 'off-white' : l > .75 ? 'very light' : l > .58 ? 'light' : l > .4 ? 'medium' : l > .22 ? 'dark' : 'very dark';
-  if (sat < .08) return L === 'off-white' ? 'off-white' : `${L} gray`;
-  const H = h < 15 || h >= 345 ? 'red' : h < 40 ? 'warm brown' : h < 65 ? 'beige' : h < 80 ? 'olive' : h < 160 ? 'green' : h < 200 ? 'teal' : h < 250 ? 'blue' : h < 290 ? 'indigo' : 'plum';
-  return (L === 'off-white' ? 'warm off-white with a hint of ' + H : `${L} ${sat < .25 ? 'muted grayish ' : ''}${H}`);
-}
-const STONE_WORDS = {'Taj Mahal': 'Taj Mahal quartzite: warm cream-white natural stone with soft flowing golden-beige and taupe veining', 'Calacatta': 'Calacatta marble: bright white with bold gray veins', 'Carrara': 'Carrara marble: soft white with fine feathery gray veining', 'Soapstone': 'dark charcoal soapstone with faint pale veins', 'Bardiglio': 'blue-gray Bardiglio marble with white veining', 'White quartz': 'plain bright white quartz'};
-function matWords(k){
-  const f = S.fin[k], p = presetOf(k, f.preset);
-  if (p.kind === 'matchrange') return 'painted ' + colorWords(S.fin.range.color);
-  if (p.kind === 'wood') return `${f.preset.toLowerCase().replace(/\(.*?\)/g, '')} wood with visible grain (${colorWords(f.color)})`;
-  if (p.kind === 'stone' || p.kind === 'match'){ const n = (p.kind === 'match' ? S.fin.counter.preset : f.preset); const key = Object.keys(STONE_WORDS).find(x => n.includes(x)); return (key ? STONE_WORDS[key] : n) + (/honed/.test(n) ? ', honed matte finish' : /leathered/.test(n) ? ', leathered textured finish' : ', polished'); }
-  return `painted ${colorWords(f.color)}${f.paint ? ` (${f.paint.brand} ${f.paint.name})` : ''}, satin finish`;
-}
-function structDesc(){
-  const r = S.fin.range, rp = presetOf('range', r.preset), hw = {bar: 'slim bar pulls', knob: 'round knobs', cup: 'cup pulls and knobs', none: 'no visible pulls'}[S.hw];
-  const st = k => STYLE_DESC[styleOf(k)].split(':')[0].replace(/\(like.*?\)/, '');
-  return [
-    `The base cabinets and upper wall cabinets along the walls are ${matWords('perimeter')}, ${st('perimeter')} doors`,
-    `The tall pantry cabinets are ${matWords('pantry')}, ${st('pantry')} doors`,
-    `The island base, the tall built-in refrigerator panels and the banquette are ${matWords('oak')}, ${st('oak')} doors`,
-    `Countertops and backsplash: ${matWords('counter')}`,
-    `Floor: ${presetOf('floor', S.fin.floor.preset).kind === 'herring' ? 'natural white oak herringbone parquet, small planks in a zigzag pattern, warm mid-tone' : colorWords(S.fin.floor.color) + ' wide-plank wood floor'}`,
-    `The range is an AGA Elise 36-inch induction range with a ${rp.kind === 'metal' ? 'stainless steel' : colorWords(r.color) + ' enamel'} body${rp.line === 'soho' ? ' and stainless control panel' : ''}, black glass cooktop and a single oven door with a horizontal towel-bar handle`,
-    `Range hood: ${matWords('hood')}`, `Walls and ceiling: ${matWords('walls')}`,
-    `Cabinet hardware: ${hw} in ${S.fin.hardware.preset.toLowerCase()}; matching faucet`, `Stool and bench cushions: ${S.fin.upholstery.preset.toLowerCase()}`].join('. ') + '.';
-}
-function renderRefs(){
-  const out = [];
-  for (const k of CAB_SLOTS){ const f = S.fin[k]; if (f.styleRef && f.styleRef.id) out.push({label: `the door style and finish of the ${SLOTS[k].name.toLowerCase()}`, path: f.styleRef.id}); }
-  const c = S.fin.counter; if (c.photo && c.photo.from) out.push({label: `the countertop and backsplash stone (${c.preset})`, url: c.photo.from});
-  const fl = S.fin.floor; if (fl.photo && fl.photo.from) out.push({label: `the floor (${fl.preset})`, url: fl.photo.from});
-  return out.slice(0, 4);
-}
-function captureView(max = 1600){
-  stopPT(); const wasSel = selBox.visible; selBox.visible = false; $('#tag').style.display = 'none';
-  updateVisibility(); renderer.render(scene, camera);
-  const src = renderer.domElement, k = Math.min(1, max / src.width), c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
-  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); selBox.visible = wasSel; dirtyFrame(); return c.toDataURL('image/jpeg', .88);
-}
-function nearestAR(){ const a = renderer.domElement.width / renderer.domElement.height; const opts = [['16:9', 16/9], ['3:2', 1.5], ['4:3', 4/3], ['1:1', 1], ['3:4', .75], ['2:3', 2/3], ['9:16', 9/16]]; return opts.reduce((b, o) => Math.abs(Math.log(o[1] / a)) < Math.abs(Math.log(b[1] / a)) ? o : b)[0]; }
-function showRender(url, note){
-  let m = $('#rmodal'); if (!m){ m = document.createElement('div'); m.id = 'rmodal'; m.style.cssText = 'position:fixed;inset:0;background:rgba(10,12,15,.86);display:grid;grid-template-rows:1fr auto;gap:10px;padding:16px;z-index:50'; document.body.append(m); }
-  m.innerHTML = `<div style="min-height:0;display:grid;grid-template-columns:${lastCapture ? 'minmax(0,1fr) minmax(0,1fr)' : '1fr'};gap:10px;align-items:center">${lastCapture ? '<figure style="margin:0;text-align:center"><img class="cap" alt="Your 3D model, same view" style="max-width:100%;max-height:78vh;border-radius:8px"><figcaption class="pill" style="display:inline-block;margin-top:6px">Your model</figcaption></figure>' : ''}<figure style="margin:0;text-align:center"><img class="ren" alt="AI photoreal render of the kitchen" style="max-width:100%;max-height:78vh;border-radius:8px"><figcaption class="pill" style="display:inline-block;margin-top:6px">AI render</figcaption></figure></div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><span class="pill"></span><a class="btn" download="1065-park-kitchen-render.jpg" style="display:inline-grid;place-items:center;text-decoration:none">Download</a><button class="btn">Close</button></div>`;
-  m.querySelector('img.ren').src = url; if (lastCapture && m.querySelector('img.cap')) m.querySelector('img.cap').src = lastCapture; m.querySelector('a').href = url; m.querySelector('.pill').textContent = note || 'AI render: check proportions against the model before relying on it.';
-  m.querySelector('button').onclick = () => m.remove(); m.onclick = e => { if (e.target === m) m.remove(); };
-}
-let aiJob = null;
-function insideRoom(){
-  const x = persp.position.x / M, z = persp.position.z / M, y = persp.position.y / M; let inside = false;
-  for (let i = 0, j = OUTLINE.length - 1; i < OUTLINE.length; j = i++){ const [xi, zi] = OUTLINE[i], [xj, zj] = OUTLINE[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; }
-  return inside && y > 30 && y < CEIL - 6;
-}
-let lastCapture = null;
-$('#ai').onclick = async () => {
-  if (aiJob) return;
-  if (camera === ortho || !insideRoom()){ status('AI photoreal needs an eye-level view from inside the room (the cutaway and plan views can\'t be photographed). Pick Island to range, From kitchen entry, From banquette, Sink wall or Pantry, then try again.'); return; }
-  aiJob = true; $('#ai').disabled = true; $('#ai').textContent = '✨ Rendering…';
-  try {
-    const r = await fetch('/api/kitchen-render', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({image: (lastCapture = captureView()), desc: $('#aimode').value === 'creative' ? finishDesc() : structDesc(), refs: renderRefs(), mode: $('#aimode').value, ar: nearestAR(), view: viewName, label: $('#view').selectedOptions[0]?.textContent || ''})});
-    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-    const t0 = Date.now(); status('AI photoreal: rendering this view, usually about a minute. You can keep working.');
-    while (Date.now() - t0 < 240000){
-      await new Promise(res => setTimeout(res, 3000));
-      const q = await fetch('/api/kitchen-render?id=' + j.id, {cache: 'no-store'}); const k = await q.json().catch(() => ({}));
-      if (k.status === 'succeeded'){ showRender('/api/file?p=' + encodeURIComponent(k.render.path), $('#aimode').value === 'creative' ? 'Creative render: the AI may have changed the layout. Use Exact layout to check proportions.' : 'Compare with your model on the left. If anything moved, don\'t trust this render for layout.'); status('AI photoreal ready. It\'s also saved under Schemes → Renders.'); return; }
-      if (k.status === 'failed' || k.status === 'canceled' || k.error) throw new Error(k.error || 'Render failed');
-      status(`AI photoreal: ${k.status === 'refining' ? 'applying your finishes' : 'building the photo'}, ${Math.round((Date.now() - t0) / 1000)}s…`);
-    }
-    throw new Error('Timed out. Check Schemes → Renders in a minute.');
-  } catch (e){ status('AI photoreal failed: ' + e.message); }
-  finally { aiJob = null; $('#ai').disabled = false; $('#ai').textContent = '✨ AI photoreal'; }
-};
-async function listRenders(){
-  const el = $('#rlist'); if (!el) return;
-  try { const j = await (await fetch('/api/kitchen-render?list=1', {cache: 'no-store'})).json(); const rs = (j.renders || []).slice().reverse();
-    el.innerHTML = rs.length ? rs.map(r => `<button class="slot" data-r="${esc(r.path)}" style="padding:0;overflow:hidden;display:block;width:100%"><img loading="lazy" alt="" src="/api/file?p=${encodeURIComponent(r.path)}" style="width:100%;display:block"><span class="note" style="display:block;padding:4px 8px">${esc(r.label || r.view)} · ${esc(new Date(r.at).toLocaleString())}</span></button>`).join('') : '<p class="note">No AI renders yet.</p>';
-    el.onclick = e => { const b = e.target.closest('[data-r]'); if (b){ lastCapture = null; } if (b) showRender('/api/file?p=' + encodeURIComponent(b.dataset.r), 'Saved render'); };
-  } catch (e){ el.innerHTML = '<p class="note">Couldn\'t load renders.</p>'; }
-}
 
 /* ---------- selection, drag ---------- */
 let selId = null, moveMode = false; const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xe0553a); selBox.visible = false; scene.add(selBox);
@@ -1236,7 +1130,7 @@ $('#itemform').addEventListener('click', e => { const a = e.target.dataset.a, it
   if (a === 'fin'){ openSlot(it.slot); return; }
   rebuildItems(); renderItemForm(); commit('Updated.'); });
 function tab(n){ for (const t of ['fin','item','chat','sch']){ $('#t-' + t).setAttribute('aria-selected', t === n); $('#p-' + t).classList.toggle('show', t === n); } }
-for (const t of ['fin','item','chat','sch']) $('#t-' + t).onclick = () => { tab(t); if (t === 'sch'){ listSchemes(); listRenders(); } };
+for (const t of ['fin','item','chat','sch']) $('#t-' + t).onclick = () => { tab(t); if (t === 'sch'){ listSchemes(); } };
 $('#view').onchange = e => setView(e.target.value);
 $('#move').onclick = () => { moveMode = !moveMode; $('#move').classList.toggle('on', moveMode); $('#move').setAttribute('aria-pressed', moveMode); status(moveMode ? 'Move items is on: drag a cabinet or furniture piece. Edges snap to walls and neighbors.' : 'Move items is off.'); if (moveMode) tab('item'); };
 $('#shot').onclick = () => {

@@ -22,9 +22,6 @@
     },
     "api/paint.js": {
       "maxDuration": 60
-    },
-    "api/kitchen-render.js": {
-      "maxDuration": 60
     }
   }
 }
