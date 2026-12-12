@@ -44,16 +44,16 @@ p{margin:8px 0 0}
     <li>#2–#4 are LED cove moldings. Installed tight to the ceiling they work as crown but give no glow. The vendors suggest mounting about one molding-height below the ceiling for the lit look.</li>
     <li>ORAC C396: its listing gives conflicting dimensions. The product photo shows a 2" deep, 7-1/4" wide stepped piece, so it can go in this orientation (shallow on the wall, wide across the ceiling).</li>
     <li>None of these four is the current spec.</li>
-    <li>These are AI renders. Proportions follow the cross-sections, but confirm against a physical sample before ordering.</li>
+    <li>These are AI photo passes over exact 3D models of each cross-section. The cross-sections are drawn from the vendor images, not manufacturer drawings, so confirm against a physical sample before ordering.</li>
   </ul>
 </section>
 <script>
 {
   const M = [
     {n: 1, name: 'ORAC Decor C396', sub: 'Home Depot sample C396-SAMP', H: '2"', P: '7-1/4"', steps: '3 levels, 2 risers', ok: true},
-    {n: 2, name: 'More Than Moldings New York 3-Step #3072', sub: 'LED cove molding', H: '2-7/8"', P: '8"', steps: '3 levels, 2 risers', ok: false},
-    {n: 3, name: 'Inviting Home Chicago 2-Step', sub: 'Image files named C391; may be ORAC C391', H: '2-3/8"', P: '6-1/4"', steps: '2 levels, 1 riser, chamfered edges', ok: false},
-    {n: 4, name: 'DuraKwik Stone New York 2-Step #3068', sub: 'Home Depot', H: '2-1/2"', P: '6-1/2"', steps: '2 levels, 1 riser', ok: false}];
+    {n: 2, name: 'More Than Moldings New York 3-Step #3072', sub: 'LED cove molding', H: '2-7/8"', P: '8"', steps: '3 levels, 2 risers', ok: true},
+    {n: 3, name: 'Inviting Home Chicago 2-Step', sub: 'Image files named C391; may be ORAC C391', H: '2-3/8"', P: '6-1/4"', steps: '2 levels, 1 riser, chamfered edges', ok: true},
+    {n: 4, name: 'DuraKwik Stone New York 2-Step #3068', sub: 'Home Depot', H: '2-1/2"', P: '6-1/2"', steps: '2 levels, 1 riser', ok: true}];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   document.getElementById('grid').innerHTML = M.map(m => `<article>
     <a href="/crown/render-${m.n}.jpg" target="_blank" rel="noopener"><img src="/crown/render-${m.n}.jpg" alt="${esc(m.name)} in a ceiling corner" loading="lazy" width="2000" height="1342"></a>
