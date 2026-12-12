@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crown molding options</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f4ee,#1b1e23);--card:light-dark(#fff,#23272e);--ink:light-dark(#1f2329,#ecebe6);--mute:light-dark(#62666c,#a3a7ad);--line:light-dark(#e3e1d9,#343a43);--acc:#e0553a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter Tight",system-ui,sans-serif}
+header{max-width:1240px;margin:0 auto;padding:28px 20px 8px}
+header a{color:var(--mute);font-size:14px;text-decoration:none}
+h1{font-size:clamp(30px,4vw,46px);line-height:1.05;margin:10px 0 10px;letter-spacing:-.01em}
+.lede{max-width:70ch;color:var(--mute);margin:0}
+main{max-width:1240px;margin:0 auto;padding:16px 20px 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:22px}
+article{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+article>a img{display:block;width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+.body{padding:14px 16px 18px}
+h2{font-size:20px;margin:0 0 2px}
+.dims{font-weight:600}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:5px;margin-left:6px;vertical-align:2px}
+.ok{background:light-dark(#dcefdc,#23402a);color:light-dark(#1d5a25,#bfe6c4)}
+.pre{background:light-dark(#f8e2d6,#4a2b20);color:light-dark(#8a3014,#f3c3ad)}
+.prof{display:block;width:100%;border:1px solid var(--line);border-radius:8px;margin-top:10px;background:#fff}
+p{margin:8px 0 0}
+.notes{max-width:1240px;margin:0 auto;padding:0 20px 56px}
+.notes h3{font-size:18px;margin:0 0 6px}
+.notes li{margin:4px 0;max-width:80ch}
+</style>
+</head>
+<body>
+<header>
+  <a href="/">← 1065 Park living room</a> · <a href="/kitchen.html">Kitchen</a>
+  <h1>Crown molding: four stepped profiles</h1>
+  <p class="lede">The same living-room corner with each molding installed tight to the ceiling, shallow side on the wall and wide side across the ceiling, no LED. H is the drop down the wall, P the reach across the ceiling. Each render sits above its cross-section, drawn from the vendor drawings. Click a render to see it full size.</p>
+</header>
+<main id="grid"></main>
+<section class="notes">
+  <h3>Read before choosing</h3>
+  <ul>
+    <li>#2–#4 are LED cove moldings. Installed tight to the ceiling they work as crown but give no glow. The vendors suggest mounting about one molding-height below the ceiling for the lit look.</li>
+    <li>ORAC C396: its listing gives conflicting dimensions. The product photo shows a 2" deep, 7-1/4" wide stepped piece, so it can go in this orientation (shallow on the wall, wide across the ceiling).</li>
+    <li>None of these four is the current spec.</li>
+    <li>These are AI renders. Proportions follow the cross-sections, but confirm against a physical sample before ordering.</li>
+  </ul>
+</section>
+<script>
+{
+  const M = [
+    {n: 1, name: 'ORAC Decor C396', sub: 'Home Depot sample C396-SAMP', H: '2"', P: '7-1/4"', steps: '3 levels, 2 risers', ok: true},
+    {n: 2, name: 'More Than Moldings New York 3-Step #3072', sub: 'LED cove molding', H: '2-7/8"', P: '8"', steps: '3 levels, 2 risers', ok: false},
+    {n: 3, name: 'Inviting Home Chicago 2-Step', sub: 'Image files named C391; may be ORAC C391', H: '2-3/8"', P: '6-1/4"', steps: '2 levels, 1 riser, chamfered edges', ok: false},
+    {n: 4, name: 'DuraKwik Stone New York 2-Step #3068', sub: 'Home Depot', H: '2-1/2"', P: '6-1/2"', steps: '2 levels, 1 riser', ok: false}];
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  document.getElementById('grid').innerHTML = M.map(m => `<article>
+    <a href="/crown/render-${m.n}.jpg" target="_blank" rel="noopener"><img src="/crown/render-${m.n}.jpg" alt="${esc(m.name)} in a ceiling corner" loading="lazy" width="2000" height="1342"></a>
+    <div class="body">
+      <h2>${m.n}. ${esc(m.name)}<span class="tag ${m.ok ? 'ok' : 'pre'}">${m.ok ? 'Exact profile' : 'Preliminary'}</span></h2>
+      <div class="dims">H ${esc(m.H)} × P ${esc(m.P)} · ${esc(m.steps)}</div>
+      <p style="color:var(--mute);font-size:14px;margin:2px 0 0">${esc(m.sub)}</p>
+      ${m.ok ? '' : '<p style="font-size:14px">Shape drawn from the written profile only; an exact re-render is pending.</p>'}
+      <img class="prof" src="/crown/profile-${m.n}.png" alt="Cross-section of ${esc(m.name)} as installed" loading="lazy">
+    </div></article>`).join('');
+}
+</script>
+</body>
+</html>
