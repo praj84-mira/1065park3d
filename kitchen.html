@@ -635,7 +635,7 @@ function buildFronts(g, it, zf){
     if (r.kind === 'oven'){ bx(g, r.x, r.y, zf, r.w, r.h, .75, STD.black); bx(g, r.x, r.y + r.h - 3, zf + .75, r.w, 3, .2, null, 'appliance'); cyl(g, .35, r.w - 4, cx, r.y + r.h - 4.5, zf + 1.6, null, 'appliance', 'x'); continue; }
     if (r.kind === 'micro'){ bx(g, r.x, r.y, zf, r.w, r.h, .75, null, 'appliance'); bx(g, r.x + 2, r.y + 2, zf + .76, r.w - 4, r.h - 6, .05, STD.black); cyl(g, .35, r.w - 6, cx, r.y + r.h - 2, zf + 1.6, null, 'appliance', 'x'); continue; }
     if (r.kind === 'wine'){ bx(g, r.x, r.y, zf, r.w, r.h, .75, STD.frame); bx(g, r.x + 1.5, r.y + 2, zf + .3, r.w - 3, r.h - 3.5, .15, STD.glass);
-      for (let k = 0; k < 5; k++) bx(g, r.x + 2, r.y + 3 + k * 5.4, zf - 6, r.w - 4, 1.2, 6, STD.wine);
+      for (let k = 0, n = Math.max(5, Math.floor((r.h - 6) / 5.4)); k < n; k++) bx(g, r.x + 2, r.y + 3 + k * 5.4, zf - 6, r.w - 4, 1.2, 6, STD.wine);
       cyl(g, .3, r.h - 8, r.x + r.w - 2.2, r.y + r.h / 2, zf + 1.4, null, 'appliance'); continue; }
     if (r.kind === 'false'){ styledFront(g, r.x, r.y, r.w, r.h, zf, slot); continue; }
     styledFront(g, r.x, r.y, r.w, r.h, zf, slot);
