@@ -923,6 +923,35 @@ function finishDesc(){
     `Range hood: ${finishName('hood')}`, `Walls and ceiling: ${finishName('walls')}`, `Banquette cushions: ${S.fin.upholstery.preset}`,
     'Upper cabinets with glass doors over the dishwasher run; open oak shelves in front of the column by the sink'].join('. ') + '.';
 }
+function colorWords(hex){
+  const [r, g, b] = hex2(hex).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let h = 0; if (d){ h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; }
+  const L = l > .9 ? 'off-white' : l > .75 ? 'very light' : l > .58 ? 'light' : l > .4 ? 'medium' : l > .22 ? 'dark' : 'very dark';
+  if (sat < .08) return L === 'off-white' ? 'off-white' : `${L} gray`;
+  const H = h < 15 || h >= 345 ? 'red' : h < 40 ? 'warm brown' : h < 65 ? 'beige' : h < 80 ? 'olive' : h < 160 ? 'green' : h < 200 ? 'teal' : h < 250 ? 'blue' : h < 290 ? 'indigo' : 'plum';
+  return (L === 'off-white' ? 'warm off-white with a hint of ' + H : `${L} ${sat < .25 ? 'muted grayish ' : ''}${H}`);
+}
+const STONE_WORDS = {'Taj Mahal': 'Taj Mahal quartzite: warm cream-white natural stone with soft flowing golden-beige and taupe veining', 'Calacatta': 'Calacatta marble: bright white with bold gray veins', 'Carrara': 'Carrara marble: soft white with fine feathery gray veining', 'Soapstone': 'dark charcoal soapstone with faint pale veins', 'Bardiglio': 'blue-gray Bardiglio marble with white veining', 'White quartz': 'plain bright white quartz'};
+function matWords(k){
+  const f = S.fin[k], p = presetOf(k, f.preset);
+  if (p.kind === 'matchrange') return 'painted ' + colorWords(S.fin.range.color);
+  if (p.kind === 'wood') return `${f.preset.toLowerCase().replace(/\(.*?\)/g, '')} wood with visible grain (${colorWords(f.color)})`;
+  if (p.kind === 'stone' || p.kind === 'match'){ const n = (p.kind === 'match' ? S.fin.counter.preset : f.preset); const key = Object.keys(STONE_WORDS).find(x => n.includes(x)); return (key ? STONE_WORDS[key] : n) + (/honed/.test(n) ? ', honed matte finish' : /leathered/.test(n) ? ', leathered textured finish' : ', polished'); }
+  return `painted ${colorWords(f.color)}${f.paint ? ` (${f.paint.brand} ${f.paint.name})` : ''}, satin finish`;
+}
+function structDesc(){
+  const r = S.fin.range, rp = presetOf('range', r.preset), hw = {bar: 'slim bar pulls', knob: 'round knobs', cup: 'cup pulls and knobs', none: 'no visible pulls'}[S.hw];
+  const st = k => STYLE_DESC[styleOf(k)].split(':')[0].replace(/\(like.*?\)/, '');
+  return [
+    `The base cabinets and upper wall cabinets along the walls are ${matWords('perimeter')}, ${st('perimeter')} doors`,
+    `The tall pantry cabinets are ${matWords('pantry')}, ${st('pantry')} doors`,
+    `The island base, the tall built-in refrigerator panels and the banquette are ${matWords('oak')}, ${st('oak')} doors`,
+    `Countertops and backsplash: ${matWords('counter')}`,
+    `Floor: ${presetOf('floor', S.fin.floor.preset).kind === 'herring' ? 'natural white oak herringbone parquet, small planks in a zigzag pattern, warm mid-tone' : colorWords(S.fin.floor.color) + ' wide-plank wood floor'}`,
+    `The range is an AGA Elise 36-inch induction range with a ${rp.kind === 'metal' ? 'stainless steel' : colorWords(r.color) + ' enamel'} body${rp.line === 'soho' ? ' and stainless control panel' : ''}, black glass cooktop and a single oven door with a horizontal towel-bar handle`,
+    `Range hood: ${matWords('hood')}`, `Walls and ceiling: ${matWords('walls')}`,
+    `Cabinet hardware: ${hw} in ${S.fin.hardware.preset.toLowerCase()}; matching faucet`, `Stool and bench cushions: ${S.fin.upholstery.preset.toLowerCase()}`].join('. ') + '.';
+}
 function renderRefs(){
   const out = [];
   for (const k of CAB_SLOTS){ const f = S.fin[k]; if (f.styleRef && f.styleRef.id) out.push({label: `the door style and finish of the ${SLOTS[k].name.toLowerCase()}`, path: f.styleRef.id}); }
@@ -948,7 +977,7 @@ $('#ai').onclick = async () => {
   if (aiJob) return; if (camera === ortho){ status('Switch to a 3D view first.'); return; }
   aiJob = true; $('#ai').disabled = true; $('#ai').textContent = '✨ Rendering…';
   try {
-    const r = await fetch('/api/kitchen-render', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({image: captureView(), desc: finishDesc(), refs: renderRefs(), mode: $('#aimode').value, ar: nearestAR(), view: viewName, label: $('#view').selectedOptions[0]?.textContent || ''})});
+    const r = await fetch('/api/kitchen-render', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({image: captureView(), desc: $('#aimode').value === 'creative' ? finishDesc() : structDesc(), refs: renderRefs(), mode: $('#aimode').value, ar: nearestAR(), view: viewName, label: $('#view').selectedOptions[0]?.textContent || ''})});
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
     const t0 = Date.now(); status('AI photoreal: rendering this view, usually under a minute. You can keep working.');
     while (Date.now() - t0 < 240000){
