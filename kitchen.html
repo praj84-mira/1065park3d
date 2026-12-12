@@ -979,13 +979,13 @@ $('#ai').onclick = async () => {
   try {
     const r = await fetch('/api/kitchen-render', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({image: captureView(), desc: $('#aimode').value === 'creative' ? finishDesc() : structDesc(), refs: renderRefs(), mode: $('#aimode').value, ar: nearestAR(), view: viewName, label: $('#view').selectedOptions[0]?.textContent || ''})});
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-    const t0 = Date.now(); status('AI photoreal: rendering this view, usually under a minute. You can keep working.');
+    const t0 = Date.now(); status('AI photoreal: rendering this view, usually about a minute. You can keep working.');
     while (Date.now() - t0 < 240000){
       await new Promise(res => setTimeout(res, 3000));
       const q = await fetch('/api/kitchen-render?id=' + j.id, {cache: 'no-store'}); const k = await q.json().catch(() => ({}));
       if (k.status === 'succeeded'){ showRender('/api/file?p=' + encodeURIComponent(k.render.path), $('#aimode').value === 'creative' ? 'Creative render: the AI may have changed the layout. Use Exact layout to check proportions.' : 'Layout follows the model; materials are the AI\'s reading of your finish list.'); status('AI photoreal ready. It\'s also saved under Schemes → Renders.'); return; }
       if (k.status === 'failed' || k.status === 'canceled' || k.error) throw new Error(k.error || 'Render failed');
-      status(`AI photoreal: ${Math.round((Date.now() - t0) / 1000)}s…`);
+      status(`AI photoreal: ${k.status === 'refining' ? 'applying your finishes' : 'building the photo'}, ${Math.round((Date.now() - t0) / 1000)}s…`);
     }
     throw new Error('Timed out. Check Schemes → Renders in a minute.');
   } catch (e){ status('AI photoreal failed: ' + e.message); }
