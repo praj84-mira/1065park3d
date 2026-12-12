@@ -126,6 +126,7 @@ async function viaAnthropic(sys, text, image, tool, fileBlocks = [], gatewayToke
   content.push({ type: 'text', text: text || 'Use the photo.' });
   const models = gatewayToken ? (process.env.AI_MODEL_MESSAGES || 'anthropic/claude-opus-5.5,anthropic/claude-sonnet-5.5,anthropic/claude-opus-5,anthropic/claude-sonnet-5,anthropic/claude-sonnet-4.5').split(',')
     : (process.env.ANTHROPIC_MODEL || 'claude-opus-5-5,claude-sonnet-5-5,claude-sonnet-4-5').split(',');
+  for (const f of gatewayToken ? ['anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5'] : ['claude-opus-5-5', 'claude-sonnet-5-5']) if (!models.map(x => x.trim()).includes(f)) models.push(f); // fallbacks if a pinned model is retired
   const url = gatewayToken ? 'https://ai-gateway.vercel.sh/v1/messages' : 'https://api.anthropic.com/v1/messages';
   const auth = gatewayToken ? { authorization: 'Bearer ' + gatewayToken } : { 'x-api-key': process.env.ANTHROPIC_API_KEY };
   let last;
