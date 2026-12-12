@@ -2,7 +2,7 @@
 import { put, get } from '@vercel/blob';
 
 export const MODEL = 'google/nano-banana-pro';
-const DAILY_CAP = Number(process.env.RENDER_DAILY_CAP || 30); // shared with api/render.js
+const DAILY_CAP = Number(process.env.RENDER_DAILY_CAP || 40); // shared with api/render.js
 
 function token() { const t = process.env.REPLICATE_API_TOKEN; if (!t) throw Object.assign(new Error('Rendering is not set up yet (missing REPLICATE_API_TOKEN).'), { code: 503 }); return t; }
 export async function rep(path, init = {}) {
