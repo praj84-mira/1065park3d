@@ -102,10 +102,10 @@ aside{border-left:1px solid var(--line);background:var(--panel);display:grid;gri
     <button role="tab" id="t-sch" aria-selected="false">Schemes</button>
   </div>
   <div class="pane show" id="p-fin">
-    <h3>Cabinet door style</h3><div class="seg" id="o-style"></div>
+    <h3>Door style, all cabinets (set each group below)</h3><div class="seg" id="o-style"></div>
     <h3>Hardware</h3><div class="seg" id="o-hw"></div>
     <h3>Backsplash height</h3><div class="seg" id="o-splash"></div>
-    <h3>Floor planks</h3><div class="seg" id="o-floor"></div>
+    <h3>Floor direction</h3><div class="seg" id="o-floor"></div>
     <h3>Materials</h3>
     <p class="note">Paste a product link and press "Use photo from link", or upload a photo of the sample (a close-up swatch works best; a room photo will tile badly).</p>
     <div id="slots"></div>
@@ -168,6 +168,15 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const status = t => { $('#status').textContent = t; };
 
 /* ---------- presets ---------- */
+const AGA_URL = 'https://www.agarangeusa.com/elise/ranges/product/aga-elise-36/color/white/model/36-induction';
+const FD_URL = 'https://www.flooranddecor.com/engineered-hardwood-wood/louie-herringbone-white-oak-wire-brushed-engineered-hardwood-101457992.html';
+const FD_IMG = 'https://i8.amplience.net/i/flooranddecor/101457992_louie-herringbone-white-oak-wire-brushed-engineered-hardwood_display?fmt=jpg&qlt=85&w=1600';
+const ELISE = [['White','#f1efe9',.22,'classic'],['Gloss Black','#141414',.08,'classic'],['Indigo','#2a3245',.2,'classic'],['Cornwall Green','#2e4638',.2,'classic'],['Matte Black','#1f1f1f',.6,'classic'],['Stainless Steel','#c2c4c6',.3,'metal'],
+  ['Slate','#5d6468',.2,'soho'],['Stone Blue','#8ea1ae',.2,'soho'],['Mineral Green','#6f8377',.2,'soho'],['Fawn','#b8a48b',.2,'soho'],['Piccadilly Red','#9a1e25',.18,'soho'],['Salcombe Blue','#1f3c5e',.18,'soho'],['Cranberry','#6a1d2b',.18,'soho'],['Carnaby Blue','#2b5c8c',.18,'soho']];
+const RANGES = ELISE.map(([n, c, r, line]) => ({name: 'AGA ' + n, kind: line === 'metal' ? 'metal' : 'enamel', color: c, rough: r, line}));
+const MATCHES = [{name: 'Match range color (live)', kind: 'matchrange'}, ...ELISE.filter(e => e[3] !== 'metal').map(([n, c]) => ({name: `Match AGA ${n} (approx.)`, kind: 'paint', color: c, rough: .42}))];
+const TRIMS = {'Brushed nickel': ['#bcb8b1', .35], 'Polished chrome': ['#d9dbdd', .06], 'Polished brass': ['#caa24e', .12], 'Polished copper': ['#c47c55', .12], 'Brushed brass': ['#b8935a', .35], 'Black anodized': ['#202024', .4], 'Antique brass': ['#86683c', .42]};
+const CAB_SLOTS = ['perimeter', 'pantry', 'oak'], PAINT_SLOTS = ['perimeter', 'pantry', 'oak', 'hood', 'walls'];
 const PAINTS = [
   {name:'White Snow (SW 9541)', kind:'paint', color:'#f5f4ee', rough:.42},
   {name:'Sea Mariner (SW 9640)', kind:'paint', color:'#434a54', rough:.42},
@@ -197,6 +206,8 @@ const TILES = [
   {name:'Subway 3×6, gloss white', kind:'tile', pattern:'subway', color:'#f4f3ef', color2:'#d4d0c8', rough:.08, scale:24},
   {name:'Checker 12", Carrara/Bardiglio', kind:'tile', pattern:'checker', color:'#ebebe8', color2:'#878c92', rough:.35, scale:24}];
 const PLANKS = [
+  {name:'Louie herringbone, white oak (Floor & Decor)', kind:'herring', color:'#a88e6c', color2:'#7f6447', rough:.58, photo: FD_IMG, scale: 98.4, link: FD_URL, note: 'F&D 101457992 · 5" × 24" engineered white oak, wire-brushed, low gloss'},
+  {name:'Herringbone, white oak (drawn)', kind:'herring', color:'#a88e6c', color2:'#7f6447', rough:.58},
   {name:'White oak plank, natural', kind:'plank', color:'#c8aa84', color2:'#9d7f5a', rough:.6},
   {name:'White oak plank, light', kind:'plank', color:'#d6bf9c', color2:'#b09170', rough:.6},
   {name:'White oak plank, smoked', kind:'plank', color:'#8d6f52', color2:'#5f4733', rough:.6},
@@ -216,13 +227,14 @@ const FABRICS = [
   {name:'Ink blue wool', kind:'fabric', color:'#2f3a4f', rough:.9},
   {name:'Cognac leather', kind:'leather', color:'#8a5232', rough:.45}];
 const SLOTS = {
-  perimeter:{name:'Perimeter cabinets', list:[...PAINTS,...WOODS], def:'White Snow (SW 9541)', note:"Scherr's Shaker 400, custom painted"},
-  pantry:{name:'Pantry cabinets', list:[...PAINTS,...WOODS], def:'Sea Mariner (SW 9640)', note:"Scherr's Shaker 400, custom painted"},
-  oak:{name:'Island, fridge and bench cabinets', list:[...WOODS,...PAINTS], def:'White oak, natural', note:"Scherr's, white oak"},
+  perimeter:{name:'Perimeter cabinets', list:[...PAINTS,...MATCHES,...WOODS], def:'White Snow (SW 9541)', note:"Scherr's Shaker 400, custom painted"},
+  pantry:{name:'Pantry cabinets', list:[...PAINTS,...MATCHES,...WOODS], def:'Sea Mariner (SW 9640)', note:"Scherr's Shaker 400, custom painted"},
+  oak:{name:'Island, fridge and bench cabinets', list:[...WOODS,...PAINTS,...MATCHES], def:'White oak, natural', note:"Scherr's, white oak"},
   counter:{name:'Countertops', list:STONES, def:'Calacatta, polished', note:''},
   splash:{name:'Backsplash', list:[...TILES,...STONES], def:'Match counter (slab)', note:''},
-  floor:{name:'Floor', list:PLANKS, def:'White oak plank, natural', note:'Placeholder until your selected floor is added'},
-  hood:{name:'Range hood', list:[...PAINTS,...WOODS,...METALS], def:'White Snow (SW 9541)', note:''},
+  floor:{name:'Floor', list:PLANKS, def:'Louie herringbone, white oak (Floor & Decor)', note:''},
+  range:{name:'Range: AGA Elise 36" induction', list:RANGES, def:'AGA White', note:'Colors approximate (AGA publishes no color values); check against AGA swatches', link: AGA_URL},
+  hood:{name:'Range hood', list:[...PAINTS,...MATCHES,...WOODS,...METALS], def:'White Snow (SW 9541)', note:''},
   walls:{name:'Walls and ceiling', list:PAINTS, def:'Warm white', note:''},
   hardware:{name:'Hardware and faucet', list:METALS, def:'Unlacquered brass', note:'Assumed'},
   upholstery:{name:'Banquette upholstery', list:FABRICS, def:'Oatmeal linen', note:'Assumed'},
@@ -256,7 +268,7 @@ function defaultItems(){ return [
  IT('n10','shelf','Open shelf at column',157,8,22,9,1.75,'S','oak','','','markup',{y:68}),
  IT('n11','wall','Short cabinet over shelves',157,8,22,7,10,'S','perimeter','door2','','markup',{y:84.5}),
  IT('e1','base','Base 20" drawers',220.5,24,20,24,BASE_H,'W','perimeter','drawers3','E','REV2'),
- IT('e2','range','Range 36"',218.5,44,36,26,36,'W','appliance','','E','REV2'),
+ IT('e2','range','AGA Elise 36" induction',218.5,44,36,26,36,'W','range','','E','REV2'),
  IT('e3','base','Base 10" (item 18)',220.5,80,10,24,BASE_H,'W','perimeter','door','E','REV2'),
  IT('u1','wall','Glass upper 24"',61,0,24,15,40,'S','perimeter','glass','','REV2',{y:54.5}),
  IT('u2','wall','Glass upper 48"',85,0,48,15,40,'S','perimeter','glass','','REV2',{y:54.5}),
@@ -293,10 +305,11 @@ function defaultItems(){ return [
  IT('p10','wall','Upper 30" (item 28)',218,174,30,15,40,'N','pantry','door2','','REV2',{y:54.5}),
  IT('p11','wall','Upper 15" (item 27)',248,174,15,15,40,'N','pantry','door','','REV2',{y:54.5})]; }
 function presetOf(slot, name){ return SLOTS[slot].list.find(p => p.name === name) || SLOTS[slot].list[0]; }
-function slotFromPreset(slot, p){ return {preset:p.name, color:p.color||'#ffffff', color2:p.color2||'', rough:p.rough ?? .5, scale:p.scale||0, photo:null, link:'', note:SLOTS[slot].note||''}; }
+function slotFromPreset(slot, p){ return {preset:p.name, color:p.color||'#ffffff', color2:p.color2||'', rough:p.rough ?? .5, scale:p.scale||0, photo: p.photo ? {url: '/api/img?u=' + encodeURIComponent(p.photo), id: null, from: p.photo} : null, link: p.link || SLOTS[slot].link || '', note: p.note || SLOTS[slot].note || '', ...(CAB_SLOTS.includes(slot) ? {style: 'shaker'} : {}), ...(slot === 'range' ? {trim: 'Brushed nickel'} : {})}; }
+function presetSwap(k, p){ const keep = S.fin[k] || {}; const n = slotFromPreset(k, p); return {...n, link: p.link || keep.link || n.link, note: p.note || (keep.paint ? n.note : keep.note) || n.note, style: keep.style || n.style, styleRef: keep.styleRef, trim: keep.trim || n.trim}; }
 function defaultState(){
   const fin = {}; for (const k in SLOTS) fin[k] = slotFromPreset(k, presetOf(k, SLOTS[k].def));
-  return {v:3, fin, style:'shaker', hw:'bar', splash:'mid', floorDir:'x', plankW:7, items:defaultItems()};
+  return {v:4, fin, style:'shaker', hw:'bar', splash:'mid', floorDir:'x', plankW:7, items:defaultItems()};
 }
 let S = defaultState();
 
@@ -397,6 +410,19 @@ function plankCanvas(c1, c2, pw){
   const hgt = canvasTex(W / 2, H / 2, (u, v) => { const p = plankId(u * TW, v * TH); const e = Math.min(p.fx, 1 - p.fx) * pw; return [Math.min(1, e / .12, p.dist / .12) * 180 + fbm(u, v, 24, 6, 2) * 50, 0, 0]; });
   return {col, nrm: heightNormal(hgt, 2.5), TW, TH};
 }
+function herringCanvas(c1, c2, pw){
+  const A = hex2(c1), B = hex2(c2), N = 5, P = 2 * N, R = 1024;
+  const info = (u, v) => { const x = u * P, y = v * P, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, k = (((i - j) % P) + P) % P;
+    if (k < N){ const i0 = i - k; return {h: 1, id: (((i0 % P) + P) % P) * 31 + ((j % P) + P) % P, along: k + fx, across: fy}; }
+    const j0 = j - (P - 1 - k); return {h: 0, id: 700 + (((i % P) + P) % P) * 31 + ((j0 % P) + P) % P, along: (j - j0) + fy, across: fx}; };
+  const col = canvasTex(R, R, (u, v) => { const q = info(u, v), e = Math.min(q.across, 1 - q.across, q.along, N - q.along);
+    if (e < .025) return [mix(B[0], 0, .3), mix(B[1], 0, .3), mix(B[2], 0, .3)];
+    const tone = (GR[(q.id * 7) & 255] - .5) * .55, off = GR[(q.id * 13) & 255] * 50;
+    const n = fbm(q.along / 6 + off, q.across * 1.4, 64, 64, 4), r = .5 + .5 * Math.sin((q.across * 9 + fbm(q.along / 8 + off, q.across, 64, 64, 2) * 5) * Math.PI * 2);
+    const t = Math.min(1, Math.max(0, .5 * n + .25 * Math.pow(r, 5) + tone + .1)); return [mix(A[0], B[0], t), mix(A[1], B[1], t), mix(A[2], B[2], t)]; });
+  const hgt = canvasTex(R / 2, R / 2, (u, v) => { const q = info(u, v), e = Math.min(q.across, 1 - q.across, q.along, N - q.along); return [Math.min(1, e / .05) * 170 + fbm(q.along, q.across * 8, 64, 64, 2) * 60, 0, 0]; });
+  return {col, nrm: heightNormal(hgt, 2.5), T: P * pw};
+}
 function weaveCanvas(){ return canvasTex(256, 256, (u, v) => { const a = Math.sin(u * Math.PI * 2 * 24), b = Math.sin(v * Math.PI * 2 * 24); const t = .86 + .06 * (u * 48 % 2 < 1 ? a : b) + (fbm(u, v, 32, 32, 2) - .5) * .12; return [t*255, t*255, t*255]; }); }
 function fluteCanvas(period, groove){
   return canvasTex(64, 4, (u) => {
@@ -432,17 +458,22 @@ const STD = {
 const photoTex = new Map();
 function loadPhoto(url){
   if (photoTex.has(url)) return photoTex.get(url);
-  const t = new THREE.TextureLoader().load(url, () => { status('Sample photo applied.'); }, undefined, () => status('That photo could not be loaded.'));
+  const t = new THREE.TextureLoader().load(url, () => { dirtyFrame(); }, undefined, () => { failedPhoto.add(url); status('A photo could not be loaded; showing the drawn version instead.'); refreshMats(); });
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; photoTex.set(url, t); return t;
 }
 const MATS = {};
 function rep(t, sx, sy, rot){ const c = t.clone(); c.needsUpdate = true; c.repeat.set(1 / sx, 1 / sy); if (rot){ c.rotation = Math.PI / 2; } return c; }
+const failedPhoto = new Set();
 function buildMat(slot, variant = ''){
+  if (slot === 'rangetrim'){ const [c, r] = TRIMS[S.fin.range.trim] || TRIMS['Brushed nickel']; return new THREE.MeshPhysicalMaterial({color: c, roughness: r, metalness: 1}); }
+  if (slot === 'rangefascia'){ const pr = presetOf('range', S.fin.range.preset); if (pr.line === 'soho') return new THREE.MeshPhysicalMaterial({color: '#c2c4c6', roughness: .3, metalness: 1}); slot = 'range'; }
   let f = S.fin[slot]; let p = presetOf(slot, f.preset);
+  if (p.kind === 'matchrange'){ const m = new THREE.MeshPhysicalMaterial({color: S.fin.range.color, roughness: .42}); return m; }
   if (slot === 'splash' && p.kind === 'match'){ f = S.fin.counter; p = presetOf('counter', f.preset); }
   const m = new THREE.MeshPhysicalMaterial({color:f.color, roughness:f.rough, metalness:0});
-  if (f.photo && f.photo.url){
-    const sc = f.scale || 24; m.map = rep(loadPhoto(f.photo.url), sc, sc, false); m.color.set('#ffffff');
+  if (f.photo && f.photo.url && !failedPhoto.has(f.photo.url)){
+    const sc = f.scale || 24; m.map = rep(loadPhoto(f.photo.url), sc, sc, slot === 'floor' && S.floorDir === 'z'); m.color.set('#ffffff');
+    if (slot === 'floor'){ m.roughness = Math.max(f.rough, .5); }
   } else if (p.kind === 'wood'){
     const key = 'w' + f.color + f.color2 + (p.rift||0); const cv = texFor(key, () => woodCanvas(f.color, f.color2 || p.color2, p.rift));
     m.map = rep(texFor(key + 't', () => toTex(cv, true)), 24, 48); m.color.set('#ffffff');
@@ -459,6 +490,10 @@ function buildMat(slot, variant = ''){
     const rot = S.floorDir === 'x';
     m.map = rep(texFor(key + 't', () => toTex(pc.col, true)), pc.TW, pc.TH, rot); m.normalMap = rep(texFor(key + 'n', () => toTex(pc.nrm, false)), pc.TW, pc.TH, rot); m.normalScale.set(.35, .35); m.color.set('#ffffff');
     if (rot) { m.map.repeat.set(1 / pc.TH, 1 / pc.TW); m.normalMap.repeat.set(1 / pc.TH, 1 / pc.TW); }
+  } else if (p.kind === 'herring'){
+    const key = 'h' + f.color + f.color2; const hc = texFor(key, () => herringCanvas(f.color, f.color2 || p.color2, 4.92)); const rot = S.floorDir === 'z';
+    m.map = rep(texFor(key + 't', () => toTex(hc.col, true)), hc.T, hc.T, rot); m.normalMap = rep(texFor(key + 'n', () => toTex(hc.nrm, false)), hc.T, hc.T, rot); m.normalScale.set(.35, .35); m.color.set('#ffffff');
+  } else if (p.kind === 'enamel'){ m.clearcoat = .9; m.clearcoatRoughness = .05; m.roughness = Math.max(.15, f.rough);
   } else if (p.kind === 'metal'){ m.metalness = slot === 'appliance' || p.name !== 'Matte black' ? 1 : .35; }
   else if (p.kind === 'fabric'){ m.map = rep(texFor('weave', () => toTex(weaveCanvas(), true)), .6, .6); m.sheen = 1; m.sheenColor = new THREE.Color(f.color).multiplyScalar(1.2); m.sheenRoughness = .7; }
   else if (p.kind === 'leather'){ m.clearcoat = .2; }
@@ -470,6 +505,7 @@ function buildMat(slot, variant = ''){
 function mat(slot, variant = ''){ const k = slot + '|' + variant; if (!MATS[k]) MATS[k] = buildMat(slot, variant); return MATS[k]; }
 function refreshMats(slots){
   if (pt.on) stopPT();
+  if (slots && slots.includes('range')) slots = [...slots, 'rangefascia', 'rangetrim', ...Object.keys(S.fin).filter(k => presetOf(k, S.fin[k].preset).kind === 'matchrange')];
   for (const k of Object.keys(MATS)){ const [s, v] = k.split('|'); if (!slots || slots.includes(s) || (s === 'splash' && slots.includes('counter'))){ MATS[k].dispose(); MATS[k] = buildMat(s, v); } }
   scene.traverse(o => { if (o.isMesh && o.userData.slot){ o.material = mat(o.userData.slot, o.userData.variant || ''); } });
 }
@@ -507,8 +543,9 @@ function pull(g, cx, cy, z, orient, len, kind){
   if (orient === 'h'){ cyl(g, .25, L, cx, cy, z + 1.2, null, 'hardware', 'x', 14); cyl(g, .2, 1.2, cx - L/2 + .6, cy, z + .6, null, 'hardware', 'z', 10); cyl(g, .2, 1.2, cx + L/2 - .6, cy, z + .6, null, 'hardware', 'z', 10); }
   else { cyl(g, .25, L, cx, cy, z + 1.2, null, 'hardware', 'y', 14); cyl(g, .2, 1.2, cx, cy - L/2 + .6, z + .6, null, 'hardware', 'z', 10); cyl(g, .2, 1.2, cx, cy + L/2 - .6, z + .6, null, 'hardware', 'z', 10); }
 }
+const styleOf = slot => (S.fin[slot] && S.fin[slot].style) || S.style;
 function styledFront(g, x, y, w, h, z, slot){
-  const st = S.style, T = .75;
+  const st = styleOf(slot), T = .75;
   if (st === 'slab' || st === 'fluted' || w < 7 || h < 7){ bx(g, x, y, z, w, h, T, null, slot, st === 'fluted' ? 'flute' : ''); return; }
   const r = st === 'slim' ? 1.25 : 2.5;
   bx(g, x, y, z, r, h, T, null, slot); bx(g, x + w - r, y, z, r, h, T, null, slot);
@@ -516,7 +553,7 @@ function styledFront(g, x, y, w, h, z, slot){
   bx(g, x + r, y + r, z, w - 2*r, h - 2*r, .4, null, slot, st === 'bead' ? 'bead' : '');
 }
 function glassFront(g, x, y, w, h, z, slot){
-  const r = S.style === 'slim' || S.style === 'slab' ? 1.25 : 2.25, T = .75;
+  const r = styleOf(slot) === 'slim' || styleOf(slot) === 'slab' ? 1.25 : 2.25, T = .75;
   bx(g, x, y, z, r, h, T, null, slot); bx(g, x + w - r, y, z, r, h, T, null, slot);
   bx(g, x + r, y, z, w - 2*r, r, T, null, slot); bx(g, x + r, y + h - r, z, w - 2*r, r, T, null, slot);
   bx(g, x + r, y + r, z + .3, w - 2*r, h - 2*r, .15, STD.glass);
@@ -578,13 +615,19 @@ function buildItem(it){
     carcass(g, it, hollow || it.fronts === 'wine');
     buildFronts(g, it, it.d - .75);
   } else if (t === 'range'){
-    const a = 'appliance';
-    bx(g, 0, 0, 0, it.w, 4, it.d - 3, STD.toe); bx(g, 0, 4, 0, it.w, 31, it.d - .75, null, a);
-    bx(g, 0, 35, 0, it.w, 1, it.d - .75, STD.grate); bx(g, 0, 35, 0, it.w, 5, 2, null, a);
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++){ const gx = 1 + i * (it.w - 2) / 3, gz = 3 + j * (it.d - 5) / 2; bx(g, gx + .3, 36, gz + .3, (it.w - 2) / 3 - .6, .6, (it.d - 5) / 2 - .6, STD.grate); cyl(g, 1.6, .5, gx + (it.w - 2) / 6, 36.4, gz + (it.d - 5) / 4, STD.dark); }
-    bx(g, 1, 6, it.d - .75, it.w - 2, 22, .75, null, a); bx(g, 4, 10, it.d, it.w - 8, 12, .1, STD.black);
-    cyl(g, .45, it.w - 6, it.w / 2, 26.5, it.d + 1.6, null, a, 'x');
-    for (let i = 0; i < 6; i++) cyl(g, .9, 1.2, 3.5 + i * (it.w - 7) / 5, 31.5, it.d + .3, STD.dark, null, 'z');
+    const w = it.w, d = it.d;
+    bx(g, .5, 0, 1, w - 1, 4, d - 4, STD.toe);
+    bx(g, 0, 4, 0, w, 31, d - 1.2, null, 'range');
+    bx(g, .3, 29.5, d - 1.2, w - .6, 5.5, .5, null, 'rangefascia');
+    bx(g, 1, 5, d - 1.2, w - 2, 23.5, .9, null, 'range');
+    bx(g, 5.5, 10, d - .25, w - 11, 12, .1, STD.black);
+    for (const x of [3.5, w - 3.5]) cyl(g, .32, 2, x, 26.8, d + .6, null, 'rangetrim', 'z', 12);
+    cyl(g, .42, w - 5, w / 2, 26.8, d + 1.6, null, 'rangetrim', 'x', 20);
+    for (const x of [4, 9]){ cyl(g, 1.05, 1.1, x, 32.2, d - .6, null, 'rangetrim', 'z', 24); bx(g, x - 1.3, 31.95, d + .1, 2.6, .5, .6, null, 'rangetrim'); bx(g, x - .25, 30.9, d + .1, .5, 2.6, .6, null, 'rangetrim'); }
+    bx(g, w / 2 - 2.5, 31.6, d - .7, 5, 1.2, .1, null, 'rangetrim');
+    bx(g, 0, 35, 0, w, 1, d - 1.2, STD.black);
+    const ringM = new THREE.MeshStandardMaterial({color: '#6c6c6c', roughness: .4});
+    for (const [x, z, r] of [[8, 6.5, 3.6], [8, 18, 4.3], [w - 8, 6.5, 4.3], [w - 8, 18, 3.6], [w / 2, 12, 5]]){ const ring = new THREE.Mesh(new THREE.RingGeometry(r - .14, r, 48), ringM); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 36.02, z); g.add(ring); }
   } else if (t === 'hood'){
     const w = it.w, d = it.d; bx(g, 0, 0, 0, w + 1, 7, d, null, s);
     const fg = frustum(w + 1, d, 24, 14, 13); const fm = new THREE.Mesh(fg, mat(s)); fm.userData.slot = s; fm.position.set((w + 1) / 2, 7, 0); fm.castShadow = true; g.add(fm);
@@ -891,6 +934,11 @@ function commit(msg, slots){
 function migrate(st){
   if (!st.v || st.v < 3){ const drop = new Set(['i1','i2','i3','i4','i5','i6','s1','s2','s3','p1','p2','p3']); const fresh = defaultItems();
     st.items = st.items.filter(i => !drop.has(i.id)); for (const it of fresh) if (!st.items.some(i => i.id === it.id)) st.items.push(it); st.v = 3; }
+  if (st.v < 4){ const d = defaultState();
+    for (const k in SLOTS) if (!st.fin[k]) st.fin[k] = d.fin[k];
+    st.fin.floor = d.fin.floor; for (const k of CAB_SLOTS) if (!st.fin[k].style) st.fin[k].style = st.style || 'shaker';
+    const r = st.items.find(i => i.id === 'e2'); if (r){ r.slot = 'range'; r.h = 36; r.label = 'AGA Elise 36" induction'; }
+    st.v = 4; }
   return st;
 }
 function restore(json){ S = migrate(JSON.parse(json)); for (const k in MATS){ MATS[k].dispose(); delete MATS[k]; } rebuildAll(); if (!S.items.some(i => i.id === selId)) selId = null; renderPanels(); }
@@ -903,11 +951,12 @@ async function saveNow(){ try { await API.post({op: 'save', state: JSON.stringif
 /* ---------- panels ---------- */
 function seg(el, opts, cur, fn){ el.innerHTML = opts.map(([v, l]) => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${esc(l)}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (b) fn(b.dataset.v); }; }
 function renderOptions(){
-  seg($('#o-style'), STYLES, S.style, v => { S.style = v; rebuildItems(); renderOptions(); commit('Door style: ' + v); });
+  const cur = CAB_SLOTS.every(k => styleOf(k) === styleOf(CAB_SLOTS[0])) ? styleOf(CAB_SLOTS[0]) : '';
+  seg($('#o-style'), STYLES, cur, v => { S.style = v; for (const k of CAB_SLOTS) S.fin[k].style = v; rebuildItems(); renderOptions(); renderSlots(); commit('Door style for all cabinets: ' + v); });
   seg($('#o-hw'), HWS, S.hw, v => { S.hw = v; rebuildItems(); renderOptions(); commit('Hardware updated.'); });
   seg($('#o-splash'), SPLASH, S.splash, v => { S.splash = v; rebuildItems(); renderOptions(); commit('Backsplash height updated.'); });
-  const fl = FLOORS.map(([v, l]) => [v, l]); const cur = [S.floorDir, 'w' + S.plankW];
-  $('#o-floor').innerHTML = fl.map(([v, l]) => `<button data-v="${v}" class="${cur.includes(v) ? 'on' : ''}">${esc(l)}</button>`).join('');
+  const fl = FLOORS.filter(([v]) => v[0] !== 'w' || presetOf('floor', S.fin.floor.preset).kind === 'plank'); const curF = [S.floorDir, 'w' + S.plankW];
+  $('#o-floor').innerHTML = fl.map(([v, l]) => `<button data-v="${v}" class="${curF.includes(v) ? 'on' : ''}">${esc(l)}</button>`).join('');
   $('#o-floor').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v; if (v[0] === 'w') S.plankW = +v.slice(1); else S.floorDir = v; refreshMats(['floor']); renderOptions(); renderSlots(); commit('Floor updated.'); };
 }
 let openSlotId = null;
@@ -924,12 +973,18 @@ function renderSlots(){
     const f = S.fin[k], p = presetOf(k, f.preset), sel = selId && S.items.find(i => i.id === selId);
     const textured = (f.photo && f.photo.url) || ['stone','tile','wood','plank'].includes(p.kind);
     return `<div class="slot ${openSlotId === k ? 'open' : ''} ${sel && sel.slot === k ? 'sel' : ''}" data-k="${k}">
-      <button data-act="toggle"><span class="sw" style="${swatchStyle(k)}"></span><span style="flex:1;min-width:0"><b>${esc(SLOTS[k].name)}</b><span>${esc(f.preset)}${f.photo ? ' · your photo' : ''}${f.link ? ' · linked' : ''}</span></span></button>
+      <button data-act="toggle"><span class="sw" style="${swatchStyle(k)}"></span><span style="flex:1;min-width:0"><b>${esc(SLOTS[k].name)}</b><span>${esc(f.paint ? `${f.paint.brand} ${f.paint.name}` : f.preset)}${CAB_SLOTS.includes(k) ? ' · ' + esc((STYLES.find(x => x[0] === styleOf(k)) || ['', ''])[1]) : ''}${f.photo ? ' · photo' : ''}${f.link ? ' · linked' : ''}</span></span></button>
       <div class="ed">
         <div class="row"><span>Material</span><select data-f="preset">${SLOTS[k].list.map(q => `<option ${q.name === f.preset ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></div>
         ${p.kind === 'match' ? '' : `<div class="row"><span>Color</span><div style="display:flex;gap:6px;align-items:center"><input type="color" data-f="color" value="${esc(f.color)}">${p.color2 || f.color2 ? `<input type="color" data-f="color2" value="${esc(f.color2 || p.color2)}" title="Vein or grain color">` : ''}<span class="note" style="margin:0">${esc(f.color)}</span></div></div>
         <div class="row"><span>Sheen</span><input type="range" min="0.02" max="1" step="0.01" data-f="rough" value="${f.rough}" title="Left is glossy, right is matte"></div>
         ${textured ? `<div class="row"><span>Pattern size</span><input type="range" min="2" max="120" step="1" data-f="scale" value="${f.scale || (p.kind === 'stone' ? 66 : 24)}" title="Inches per repeat"></div>` : ''}`}
+        ${CAB_SLOTS.includes(k) ? `<div class="row"><span>Door style</span><select data-f="style">${STYLES.map(([v, l]) => `<option value="${v}" ${v === styleOf(k) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+        <div class="row"><span>Style photo</span><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${f.styleRef ? `<a href="${esc(f.styleRef.url)}" target="_blank" rel="noopener"><img src="${esc(f.styleRef.url)}" alt="Door style reference" style="width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--line)"></a>` : ''}<label class="mini" style="display:inline-grid;place-items:center">${f.styleRef ? 'Replace' : 'Add'} door photo<input type="file" accept="image/*" data-f="stylephoto" hidden></label></div></div>` : ''}
+        ${PAINT_SLOTS.includes(k) ? `<div class="row"><span>Paint color</span><div style="display:flex;gap:6px"><input type="text" data-f="paintq" placeholder="e.g. White Dove, HC-154, SW 7005" value="${esc(f.paint ? (f.paint.code + ' ' + f.paint.name).trim() : '')}"><button class="mini" data-act="paintfind">Find</button></div></div>
+        ${f.paint ? `<p class="note" style="margin:0">${esc(f.paint.brand)} ${esc(f.paint.code)} ${esc(f.paint.name)} · ${esc(f.paint.hex)} · ${f.paint.exact ? 'exact, from the maker' : 'estimated'}${f.paint.check ? '. ' + esc(f.paint.check) : ''}</p>` : ''}` : ''}
+        ${k === 'range' ? `<div class="row"><span>Knobs and handle</span><select data-f="trim">${Object.keys(TRIMS).map(t => `<option ${t === f.trim ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>
+        <p class="note" style="margin:0">${presetOf('range', f.preset).line === 'soho' ? 'Soho colors come with a stainless steel control panel.' : 'Classic colors: control panel matches the body.'} Antique brass is a factory option; the rest are aftermarket knob kits.</p>` : ''}
         <div class="row"><span>Product link</span><input type="url" data-f="link" placeholder="https://…" value="${esc(f.link)}"></div>
         ${f.link && /^https:\/\//.test(f.link) ? `<a class="lnk" href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.link)}</a><div><button class="mini" data-act="linkphoto">Use photo from link</button></div>` : ''}
         <div class="row"><span>Note</span><input type="text" data-f="note" value="${esc(f.note)}" placeholder="Supplier, SKU, finish…"></div>
@@ -937,14 +992,46 @@ function renderSlots(){
       </div></div>`; }).join('');
 }
 function openSlot(k){ openSlotId = k; tab('fin'); renderSlots(); const el = document.querySelector(`.slot[data-k="${k}"]`); if (el) el.scrollIntoView({block: 'nearest'}); }
+$('#slots').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.f === 'paintq'){ e.preventDefault(); const k = e.target.closest('.slot').dataset.k; if (e.target.value.trim()) findPaint(k, e.target.value.trim()); } });
+async function uploadFile(file){
+  const small = await shrink(file); const r = await fetch('/api/upload', {method: 'POST', headers: {'x-file-type': 'image/jpeg', 'x-file-name': encodeURIComponent(file.name || 'photo.jpg')}, body: small});
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return {path: j.path, url: '/api/file?p=' + encodeURIComponent(j.path), small};
+}
+async function findPaint(k, q){
+  status(`Looking up "${q}"…`);
+  try { const r = await fetch('/api/paint?q=' + encodeURIComponent(q)); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    const f = S.fin[k], keepStyle = f.style, keepRef = f.styleRef;
+    S.fin[k] = {...presetSwap(k, presetOf(k, 'Custom paint')), color: j.hex, rough: .42, paint: j, style: keepStyle, styleRef: keepRef,
+      note: `${j.brand} ${j.code} ${j.name}`.trim() + (j.exact ? '' : ' (estimated color)'), link: /^https:\/\//.test(j.url || '') ? j.url : f.link};
+    refreshMats([k]); openSlotId = k; renderSlots(); commit(`${SLOTS[k].name}: ${j.brand} ${j.name} ${j.exact ? '' : '(estimated)'}`);
+    return j;
+  } catch (e){ status('Paint lookup failed: ' + e.message); throw e; }
+}
+async function styleFromPhoto(k, file){
+  status('Uploading the door photo…');
+  let up; try { up = await uploadFile(file); } catch (e){ status('Upload failed: ' + e.message); return; }
+  S.fin[k].styleRef = {url: up.url, id: up.path}; renderSlots(); commit(`${SLOTS[k].name}: door photo added. Matching the style…`);
+  try {
+    const image = await blobToDataUrl(await shrink(file, 1400));
+    const r = await fetch('/api/kitchen-ai', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({image, guide: SYS(), model: TOOLS[0].execute(),
+      text: `This photo shows the cabinet door style wanted for the "${SLOTS[k].name}" group (slot "${k}"). Call set_finish for slot "${k}" with door_style set to the closest available style. Only if the user hasn't set a paint (current slot shows no paint field) and a paint or wood color is clearly visible, also set color. In summary, name the style you chose and any detail in the photo the model can't show (inset doors, beaded frame, raised panel, edge profile).`})});
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    for (const op of (j.ops || [])){ const t = TOOLS.find(x => x.name === op.tool); if (t && ['set_finish', 'set_paint'].includes(t.name)) try { await t.execute(op.args || {}); } catch (e){} }
+    rebuildItems(); renderPanels(); commit(); addMsg('a', j.summary || 'Style matched.'); status(j.summary || 'Style matched.');
+  } catch (e){ status('Photo saved, but style matching failed: ' + e.message); }
+}
 $('#slots').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const k = b.closest('.slot').dataset.k;
   if (b.dataset.act === 'toggle'){ openSlotId = openSlotId === k ? null : k; renderSlots(); }
   if (b.dataset.act === 'linkphoto'){ linkPhoto(k); return; }
+  if (b.dataset.act === 'paintfind'){ const q = b.closest('.slot').querySelector('[data-f=paintq]').value.trim(); if (q) findPaint(k, q); return; }
   if (b.dataset.act === 'nophoto'){ S.fin[k].photo = null; refreshMats([k]); renderSlots(); commit('Photo removed.'); } });
 $('#slots').addEventListener('input', e => { const f = e.target.dataset.f, k = e.target.closest('.slot')?.dataset.k; if (!k || !['color','color2','rough','scale'].includes(f)) return;
   S.fin[k][f] = f === 'rough' || f === 'scale' ? +e.target.value : e.target.value; refreshMats([k]); dirtyFrame(); });
 $('#slots').addEventListener('change', async e => { const f = e.target.dataset.f, k = e.target.closest('.slot')?.dataset.k; if (!k) return;
-  if (f === 'preset'){ const p = presetOf(k, e.target.value); const keep = S.fin[k]; S.fin[k] = {...slotFromPreset(k, p), link: keep.link, note: keep.note}; refreshMats([k]); renderSlots(); commit(`${SLOTS[k].name}: ${p.name}`); }
+  if (f === 'preset'){ const p = presetOf(k, e.target.value); S.fin[k] = presetSwap(k, p); refreshMats([k]); renderSlots(); if (k === 'floor') renderOptions(); commit(`${SLOTS[k].name}: ${p.name}`); }
+  else if (f === 'style'){ S.fin[k].style = e.target.value; rebuildItems(); renderOptions(); renderSlots(); commit(`${SLOTS[k].name}: ${e.target.value} doors`); }
+  else if (f === 'trim'){ S.fin.range.trim = e.target.value; refreshMats(['range']); renderSlots(); commit('Range trim: ' + e.target.value); }
+  else if (f === 'stylephoto' && e.target.files[0]){ await styleFromPhoto(k, e.target.files[0]); }
   else if (f === 'link' || f === 'note'){ S.fin[k][f] = e.target.value.trim(); renderSlots(); commit(); }
   else if (f === 'photo' && e.target.files[0]){ await usePhoto(k, e.target.files[0]); }
   else if (['color','color2','rough','scale'].includes(f)){ renderSlots(); commit(`${SLOTS[k].name} updated.`); } });
@@ -967,7 +1054,8 @@ async function usePhoto(k, file, scale){
 }
 $('#copyspec').onclick = async () => {
   const lines = Object.keys(SLOTS).map(k => { const f = S.fin[k]; return `${SLOTS[k].name}: ${f.preset}${presetOf(k, f.preset).kind === 'match' ? '' : ' (' + f.color + ')'}${f.note ? ' | ' + f.note : ''}${f.link ? ' | ' + f.link : ''}`; });
-  lines.push(`Door style: ${STYLES.find(s => s[0] === S.style)[1]}`, `Hardware: ${HWS.find(s => s[0] === S.hw)[1]}`, `Backsplash: ${SPLASH.find(s => s[0] === S.splash)[1]}`, `Floor: ${S.plankW}" planks, ${S.floorDir === 'x' ? 'running E–W' : 'running N–S'}`);
+  for (const k of CAB_SLOTS) lines.push(`${SLOTS[k].name} door style: ${STYLES.find(s => s[0] === styleOf(k))[1]}${S.fin[k].styleRef ? ' (reference photo saved)' : ''}`);
+  lines.push(`Range knobs/handle: ${S.fin.range.trim}`, `Hardware: ${HWS.find(s => s[0] === S.hw)[1]}`, `Backsplash: ${SPLASH.find(s => s[0] === S.splash)[1]}`, `Floor: ${S.plankW}" planks, ${S.floorDir === 'x' ? 'running E–W' : 'running N–S'}`);
   try { await navigator.clipboard.writeText(lines.join('\n')); status('Finish schedule copied.'); } catch (e){ status('Copy was blocked by the browser.'); }
 };
 const ADD = [['base','Base cabinet'],['wall','Upper cabinet'],['tall','Tall cabinet'],['shelf','Floating shelf'],['stool','Stool']];
@@ -1031,13 +1119,15 @@ $('#chatimg').onchange = e => { pendingImg = e.target.files[0] || null; $('#atta
 let lastChatImg = null;
 const SYS = () => `You edit a 3D kitchen model for 1065 Park Ave apt 13AB through tools. Units are inches. x runs east from the west (window) wall, z runs south from the north wall; origin is the NW interior corner. Ceiling 96". Main kitchen x 0–244.5, z 0–126; pantry wing x 144–276, z 90–189. South wall of the main room is open to the living room from x 48 to 144. The island runs north–south (x 116–169, z 60–126), appliances on its north end, and butts the fridge at z 126. Items have x,z = min corner of footprint, w = width along the front, d = depth, h = height, y = raise above floor, face = direction the front faces (S,N,E,W).
 Finish slots: ${Object.keys(SLOTS).map(k => `${k} (${SLOTS[k].name}; presets: ${SLOTS[k].list.map(p => p.name).join(', ')})`).join('; ')}.
-Door styles: ${STYLES.map(s => s[0]).join(', ')}. Hardware: ${HWS.map(s => s[0]).join(', ')}. Backsplash: 4in, mid, full. Floor direction x or z; plank width 5, 7, 9.
+Door styles (per cabinet slot ${CAB_SLOTS.join(', ')} via set_finish door_style, or all at once via set_options door_style): ${STYLES.map(s => s[0]).join(', ')}. Range trims: ${Object.keys(TRIMS).join(', ')}. Paint slots for set_paint: ${PAINT_SLOTS.join(', ')}. The range is an AGA Elise 36" induction; its colors are the range slot presets, and cabinet slots can use 'Match range color (live)' or 'Match AGA <color> (approx.)'. Hardware: ${HWS.map(s => s[0]).join(', ')}. Backsplash: 4in, mid, full. Floor direction x or z; plank width 5, 7, 9.
 For a color not in presets, pick the nearest preset of the right kind and set color (and color2 for vein/grain) as hex. Don't claim a paint code's exact color unless the user gave it. If the user attached a photo and wants it on a surface, call use_attached_photo. Call get_model first when you need item ids or positions. Keep replies to one or two plain sentences saying what changed.`;
 const TOOLS = [
   {name:'get_model', description:'Current finishes, options and items list.', inputSchema:{type:'object', properties:{}}, execute: () => ({fin: S.fin, style: S.style, hw: S.hw, splash: S.splash, floorDir: S.floorDir, plankW: S.plankW, items: S.items.map(({id,label,type,x,z,w,d,h,y,face,slot,fronts}) => ({id,label,type,x,z,w,d,h,y,face,slot,fronts}))})},
-  {name:'set_finish', description:'Change a finish slot.', inputSchema:{type:'object', properties:{slot:{type:'string'}, preset:{type:'string'}, color:{type:'string'}, color2:{type:'string'}, roughness:{type:'number'}, scale_in:{type:'number'}, link:{type:'string'}, note:{type:'string'}}, required:['slot']},
-   execute: a => { const k = a.slot; if (!SLOTS[k]) throw new Error('unknown slot'); if (a.preset){ const p = SLOTS[k].list.find(q => q.name.toLowerCase() === a.preset.toLowerCase()); if (!p) throw new Error('unknown preset'); S.fin[k] = {...slotFromPreset(k, p), link: S.fin[k].link, note: S.fin[k].note}; }
-     const f = S.fin[k]; if (a.color) f.color = a.color; if (a.color2) f.color2 = a.color2; if (a.roughness != null) f.rough = Math.max(.02, Math.min(1, a.roughness)); if (a.scale_in) f.scale = a.scale_in; if (a.link != null) f.link = a.link; if (a.note != null) f.note = a.note; refreshMats([k]); return {ok: true}; }},
+  {name:'set_finish', description:'Change a finish slot.', inputSchema:{type:'object', properties:{slot:{type:'string'}, preset:{type:'string'}, color:{type:'string'}, color2:{type:'string'}, roughness:{type:'number'}, scale_in:{type:'number'}, link:{type:'string'}, note:{type:'string'}, door_style:{type:'string'}, trim:{type:'string'}}, required:['slot']},
+   execute: a => { const k = a.slot; if (!SLOTS[k]) throw new Error('unknown slot'); if (a.preset){ const p = SLOTS[k].list.find(q => q.name.toLowerCase() === a.preset.toLowerCase()); if (!p) throw new Error('unknown preset'); S.fin[k] = presetSwap(k, p); }
+     const f = S.fin[k]; if (a.door_style && CAB_SLOTS.includes(k) && STYLES.some(x => x[0] === a.door_style)) f.style = a.door_style; if (a.trim && k === 'range' && TRIMS[a.trim]) f.trim = a.trim;
+     if (a.color){ f.paint = null; } if (a.color) f.color = a.color; if (a.color2) f.color2 = a.color2; if (a.roughness != null) f.rough = Math.max(.02, Math.min(1, a.roughness)); if (a.scale_in) f.scale = a.scale_in; if (a.link != null) f.link = a.link; if (a.note != null) f.note = a.note; refreshMats([k]); rebuildItems(); return {ok: true}; }},
+  {name:'set_paint', description:'Apply a real paint color by maker name or code.', inputSchema:{type:'object', properties:{slot:{type:'string'}, query:{type:'string'}}, required:['slot','query']}, execute: async a => { if (!PAINT_SLOTS.includes(a.slot)) throw new Error('slot takes no paint'); const j = await findPaint(a.slot, a.query); return {name: j.name, exact: j.exact}; }},
   {name:'set_options', description:'Door style, hardware, backsplash height, floor direction/plank width.', inputSchema:{type:'object', properties:{door_style:{type:'string'}, hardware:{type:'string'}, backsplash:{type:'string'}, floor_dir:{type:'string'}, plank_w:{type:'number'}}},
    execute: a => { if (a.door_style) S.style = a.door_style; if (a.hardware) S.hw = a.hardware; if (a.backsplash) S.splash = a.backsplash; if (a.floor_dir) S.floorDir = a.floor_dir; if (a.plank_w) S.plankW = a.plank_w; refreshMats(['floor']); rebuildItems(); return {ok: true}; }},
   {name:'update_item', description:'Move, resize or change an item by id.', inputSchema:{type:'object', properties:{id:{type:'string'}, x:{type:'number'}, z:{type:'number'}, y:{type:'number'}, w:{type:'number'}, d:{type:'number'}, h:{type:'number'}, face:{type:'string'}, slot:{type:'string'}, fronts:{type:'string'}, label:{type:'string'}}, required:['id']},
