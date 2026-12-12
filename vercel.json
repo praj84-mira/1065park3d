@@ -16,6 +16,12 @@
     },
     "api/render.js": {
       "maxDuration": 60
+    },
+    "api/kitchen-ai.js": {
+      "maxDuration": 120
+    },
+    "api/paint.js": {
+      "maxDuration": 60
     }
   }
 }

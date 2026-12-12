@@ -131,9 +131,11 @@ async function viaAnthropic(sys, text, image, tool, fileBlocks = [], gatewayToke
   const auth = gatewayToken ? { authorization: 'Bearer ' + gatewayToken } : { 'x-api-key': process.env.ANTHROPIC_API_KEY };
   let last;
   for (const model of models) {
-    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...auth, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: model.trim(), max_tokens: 2000, system: sys, tools: [tool], tool_choice: { type: 'tool', name: tool.name }, messages: [{ role: 'user', content }] }), signal: AbortSignal.timeout(100000) });
-    const j = await r.json().catch(() => ({}));
+    const call = forced => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...auth, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: model.trim(), max_tokens: forced ? 2000 : 6000, system: forced ? sys : sys + `\nYou must respond by calling the ${tool.name} tool.`, tools: [tool], tool_choice: forced ? { type: 'tool', name: tool.name } : { type: 'auto' }, messages: [{ role: 'user', content }] }), signal: AbortSignal.timeout(100000) });
+    let r = await call(true);
+    let j = await r.json().catch(() => ({}));
+    if (!r.ok && /tool_choice/i.test(String((j.error && j.error.message) || ''))) { r = await call(false); j = await r.json().catch(() => ({})); } // newer models only accept tool_choice auto
     if (r.ok) { const tu = (j.content || []).find(c => c.type === 'tool_use'); if (tu && tu.input) return tu.input; return extractJson((j.content || []).map(c => c.text || '').join('')); }
     last = (j.error && j.error.message) || ('HTTP ' + r.status);
     if (r.status === 401 || r.status === 403 || (r.status !== 404 && !/model/i.test(String(last)))) break;
