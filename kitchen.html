@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1065 Park kitchen model</title>
+<meta name="claude:search" content="Interactive 3D model of a kitchen with a pantry wing, built from floor plans. You orbit the room, click cabinets to change paint, wood, stone, tile, floor, hardware and fabric finishes, drag pieces to new spots, and render a photoreal still. Works like a kitchen planner or room configurator, with a chat box that makes edits from plain requests.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f4ee,#1b1e23);--panel:light-dark(#ffffff,#23272e);--ink:light-dark(#1f2329,#ecebe6);--mute:light-dark(#6a6e74,#a3a7ad);--line:light-dark(#e3e1d9,#343a43);--acc:light-dark(#434a54,#c9ced6);--hot:#e0553a;--chip:light-dark(#eeece5,#2c313a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Inter Tight",system-ui,sans-serif;overflow:hidden}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{display:grid;grid-template-rows:auto 1fr;height:100vh;height:100dvh}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--bg)}
+header h1{font-size:19px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
+header h1 small{display:block;font-size:12.5px;font-weight:500;color:var(--mute);letter-spacing:0}
+.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}
+.btn{height:36px;padding:0 12px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--acc)}
+.btn.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.btn.hot{background:var(--hot);border-color:var(--hot);color:#fff}
+select.btn{padding-right:6px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+@media(max-width:820px){main{grid-template-columns:1fr;grid-template-rows:55% 45%}}
+</style>
+<div id="app">
+<header>
+  <h1><a href="/" style="color:inherit;text-decoration:none">1065 Park kitchen</a><small>v20 layout (9/27) · IKD REV2 for range wall, sink, pantry</small></h1>
+  <div class="tb">
+    <a class="btn" href="/" style="display:inline-grid;place-items:center;text-decoration:none">← Living room</a>
+    <select class="btn" id="view" aria-label="Camera view">
+      <option value="overview">Overview</option><option value="entry">From kitchen entry</option><option value="island">Island to range</option><option value="window">From banquette</option><option value="sink">Sink wall</option><option value="pantry">Pantry</option><option value="plan">Plan (top)</option>
+    </select>
+    <button class="btn" id="move" aria-pressed="false" title="Turn on to drag items">Move items</button>
+    <button class="btn" id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button class="btn" id="redo" title="Redo">Redo</button>
+    <button class="btn hot" id="render">Photoreal render</button>
+    <button class="btn" id="shot">Save image</button>
+  </div>
+</header>
+<main>
+<style>
+#stage{position:relative;min-height:0;overflow:hidden;background:#d9d6cd}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#hud{position:absolute;left:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.pill{background:rgba(20,22,26,.78);color:#fff;font-size:13px;padding:6px 10px;border-radius:20px;pointer-events:auto}
+#tag{position:absolute;transform:translate(-50%,-120%);background:var(--hot);color:#fff;font-size:12.5px;font-weight:600;padding:3px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;display:none}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font-size:16px;color:#333;background:#d9d6cd}
+</style>
+<section id="stage">
+  <div id="loading">Loading the 3D engine…</div>
+  <div id="tag"></div>
+  <div id="hud"><span class="pill" id="status">Click a surface to edit its finish. Drag to orbit, scroll to zoom.</span></div>
+</section>
+<style>
+aside{border-left:1px solid var(--line);background:var(--panel);display:grid;grid-template-rows:auto 1fr;min-height:0}
+@media(max-width:820px){aside{border-left:0;border-top:1px solid var(--line)}}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;height:44px;border:0;background:none;font-weight:600;color:var(--mute);border-bottom:2px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--hot)}
+.pane{overflow:auto;padding:12px 14px 24px;display:none}
+.pane.show{display:block}
+.pane h3{font-size:13px;font-weight:600;color:var(--mute);margin:16px 0 6px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{height:34px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:13.5px}
+.seg button.on{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.slot{border:1px solid var(--line);border-radius:10px;margin:8px 0;background:var(--bg)}
+.slot.sel{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
+.slot>button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:8px;text-align:left}
+.sw{width:40px;height:40px;border-radius:7px;flex:none;border:1px solid rgba(0,0,0,.12);background-size:cover;background-position:center}
+.slot b{display:block;font-size:14px}
+.slot span{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed{display:none;padding:2px 10px 12px;gap:8px}
+.slot.open .ed{display:grid}
+.row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:center;font-size:13px}
+.row input[type=text],.row input[type=url],.row select,.row input[type=number]{height:36px;border:1px solid var(--line);border-radius:7px;padding:0 8px;background:var(--panel);font-size:16px;width:100%}
+.row input[type=color]{height:36px;width:56px;border:1px solid var(--line);border-radius:7px;padding:2px;background:var(--panel)}
+.row input[type=range]{width:100%}
+.lnk{font-size:13px;color:var(--acc);word-break:break-all}
+.note{font-size:12.5px;color:var(--mute);margin:6px 0}
+.mini{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font-size:13px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 7px;border-radius:5px;background:var(--chip)}
+.badge.as{background:#f6d7c9;color:#7a2a14}
+</style>
+<aside>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-fin" aria-selected="true">Finishes</button>
+    <button role="tab" id="t-item" aria-selected="false">Item</button>
+    <button role="tab" id="t-chat" aria-selected="false">Chat</button>
+    <button role="tab" id="t-sch" aria-selected="false">Schemes</button>
+  </div>
+  <div class="pane show" id="p-fin">
+    <h3>Cabinet door style</h3><div class="seg" id="o-style"></div>
+    <h3>Hardware</h3><div class="seg" id="o-hw"></div>
+    <h3>Backsplash height</h3><div class="seg" id="o-splash"></div>
+    <h3>Floor planks</h3><div class="seg" id="o-floor"></div>
+    <h3>Materials</h3>
+    <p class="note">Paste a product link and press "Use photo from link", or upload a photo of the sample (a close-up swatch works best; a room photo will tile badly).</p>
+    <div id="slots"></div>
+    <button class="mini" id="copyspec">Copy finish schedule</button>
+  </div>
+  <div class="pane" id="p-item"><p class="note" id="noitem">Click an item in the model to see and edit it. Turn on Move items to drag things around.</p><div id="itemform"></div>
+    <h3>Add an item</h3>
+    <div class="seg" id="adders"></div>
+  </div>
+  <style>
+  #p-chat.show{display:grid;grid-template-rows:1fr auto;padding:0;height:100%;overflow:hidden}
+  #log{overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .m{padding:8px 11px;border-radius:10px;max-width:92%;white-space:pre-wrap;font-size:14px}
+  .m.u{align-self:flex-end;background:var(--acc);color:var(--bg)}
+  .m.a{align-self:flex-start;background:var(--chip)}
+  .m.t{align-self:flex-start;font-size:12.5px;color:var(--mute);padding:0 4px}
+  #chatbar{border-top:1px solid var(--line);padding:8px;display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:end}
+  #chatin{min-height:44px;max-height:140px;resize:vertical;border:1px solid var(--line);border-radius:8px;padding:9px;background:var(--bg);font-size:16px}
+  #attachname{grid-column:1/-1;font-size:12.5px;color:var(--mute)}
+  </style>
+  <div class="pane" id="p-chat">
+    <div id="log"><div class="m a">Ask for changes in plain words, for example "make the island walnut", "try soapstone counters with a full-height backsplash", "move the island 6 inches west" or "show the pantry". Attach a photo of a sample and say which surface it's for.</div></div>
+    <div id="chatbar">
+      <label class="mini" style="display:grid;place-items:center;height:44px" title="Attach a photo">Photo<input type="file" id="chatimg" accept="image/*" hidden></label>
+      <textarea id="chatin" placeholder="Describe a change…" rows="1"></textarea>
+      <button class="btn hot" id="send" style="height:44px">Send</button>
+      <div id="attachname"></div>
+    </div>
+  </div>
+  <div class="pane" id="p-sch">
+    <p class="note">Save finish and layout combinations and switch between them, for example to compare options with Nitya. Saved schemes are stored on this site and shared with anyone who opens it.</p>
+    <div class="row"><span>Name</span><input type="text" id="schname" placeholder="e.g. Oak island, soapstone"></div>
+    <p><button class="mini" id="schsave">Save current as scheme</button> <button class="mini" id="reset">Reset to drawings</button></p>
+    <div id="schlist"></div>
+    <p class="note" id="savestate"></p>
+  </div>
+</aside>
+</main>
+</div>
+
+<script type="importmap">
+{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+"three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+"three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.18/build/index.module.js",
+"three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.26/build/index.module.js"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
+
+const $ = s => document.querySelector(s);
+const M = 0.0254, CEIL = 96, BASE_H = 34.5, CT = 1.25;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const status = t => { $('#status').textContent = t; };
+
+/* ---------- presets ---------- */
+const PAINTS = [
+  {name:'White Snow (SW 9541)', kind:'paint', color:'#f5f4ee', rough:.42},
+  {name:'Sea Mariner (SW 9640)', kind:'paint', color:'#434a54', rough:.42},
+  {name:'Warm white', kind:'paint', color:'#efe9dc', rough:.42},
+  {name:'Greige', kind:'paint', color:'#b9b0a2', rough:.42},
+  {name:'Sage', kind:'paint', color:'#8d9a83', rough:.42},
+  {name:'Ink', kind:'paint', color:'#25292f', rough:.42},
+  {name:'Custom paint', kind:'paint', color:'#cfc7b8', rough:.42}];
+const WOODS = [
+  {name:'White oak, natural', kind:'wood', color:'#cdb28e', color2:'#a98b66', rough:.55},
+  {name:'White oak, rift', kind:'wood', color:'#cfb592', color2:'#ab8e6a', rough:.5, rift:1},
+  {name:'White oak, bleached', kind:'wood', color:'#dccab0', color2:'#b9a283', rough:.55},
+  {name:'White oak, smoked', kind:'wood', color:'#8a6c4f', color2:'#5a4330', rough:.55},
+  {name:'Walnut', kind:'wood', color:'#73513a', color2:'#45301f', rough:.5}];
+const STONES = [
+  {name:'Calacatta, polished', kind:'stone', color:'#f2efea', color2:'#8b8782', vein:1, rough:.1},
+  {name:'Calacatta, honed', kind:'stone', color:'#efebe5', color2:'#8f8a84', vein:1, rough:.42},
+  {name:'Carrara, honed', kind:'stone', color:'#e7e7e5', color2:'#9fa2a7', vein:.55, rough:.4},
+  {name:'Taj Mahal quartzite', kind:'stone', color:'#e9dfcf', color2:'#b49b78', vein:.7, rough:.2},
+  {name:'Soapstone', kind:'stone', color:'#3b3f42', color2:'#8b9194', vein:.45, rough:.55},
+  {name:'Bardiglio', kind:'stone', color:'#80858b', color2:'#d5d8db', vein:.6, rough:.35},
+  {name:'White quartz', kind:'stone', color:'#f1f0ec', color2:'#dad8d3', vein:.05, rough:.22}];
+const TILES = [
+  {name:'Match counter (slab)', kind:'match'},
+  {name:'Zellige, white 4"', kind:'tile', pattern:'zellige', color:'#f0ece3', color2:'#d9d3c7', rough:.12, scale:24},
+  {name:'Zellige, sage 4"', kind:'tile', pattern:'zellige', color:'#a4ad97', color2:'#d6d3c8', rough:.12, scale:24},
+  {name:'Subway 3×6, gloss white', kind:'tile', pattern:'subway', color:'#f4f3ef', color2:'#d4d0c8', rough:.08, scale:24},
+  {name:'Checker 12", Carrara/Bardiglio', kind:'tile', pattern:'checker', color:'#ebebe8', color2:'#878c92', rough:.35, scale:24}];
+const PLANKS = [
+  {name:'White oak plank, natural', kind:'plank', color:'#c8aa84', color2:'#9d7f5a', rough:.6},
+  {name:'White oak plank, light', kind:'plank', color:'#d6bf9c', color2:'#b09170', rough:.6},
+  {name:'White oak plank, smoked', kind:'plank', color:'#8d6f52', color2:'#5f4733', rough:.6},
+  {name:'Walnut plank', kind:'plank', color:'#6f4e37', color2:'#432e1f', rough:.55},
+  {name:'Custom floor color', kind:'plank', color:'#b89a76', color2:'#8a6b4a', rough:.6}];
+const METALS = [
+  {name:'Unlacquered brass', kind:'metal', color:'#b58a4c', rough:.32},
+  {name:'Polished nickel', kind:'metal', color:'#cfcac1', rough:.12},
+  {name:'Satin nickel', kind:'metal', color:'#bdbab4', rough:.35},
+  {name:'Matte black', kind:'metal', color:'#26272a', rough:.55},
+  {name:'Oil-rubbed bronze', kind:'metal', color:'#43312a', rough:.42},
+  {name:'Stainless', kind:'metal', color:'#bfc1c3', rough:.28}];
+const FABRICS = [
+  {name:'Oatmeal linen', kind:'fabric', color:'#cdbfa7', rough:.92},
+  {name:'Ivory bouclé', kind:'fabric', color:'#e6dfd2', rough:.95},
+  {name:'Olive velvet', kind:'fabric', color:'#5d603f', rough:.8},
+  {name:'Ink blue wool', kind:'fabric', color:'#2f3a4f', rough:.9},
+  {name:'Cognac leather', kind:'leather', color:'#8a5232', rough:.45}];
+const SLOTS = {
+  perimeter:{name:'Perimeter cabinets', list:[...PAINTS,...WOODS], def:'White Snow (SW 9541)', note:"Scherr's Shaker 400, custom painted"},
+  pantry:{name:'Pantry cabinets', list:[...PAINTS,...WOODS], def:'Sea Mariner (SW 9640)', note:"Scherr's Shaker 400, custom painted"},
+  oak:{name:'Island, fridge and bench cabinets', list:[...WOODS,...PAINTS], def:'White oak, natural', note:"Scherr's, white oak"},
+  counter:{name:'Countertops', list:STONES, def:'Calacatta, polished', note:''},
+  splash:{name:'Backsplash', list:[...TILES,...STONES], def:'Match counter (slab)', note:''},
+  floor:{name:'Floor', list:PLANKS, def:'White oak plank, natural', note:'Placeholder until your selected floor is added'},
+  hood:{name:'Range hood', list:[...PAINTS,...WOODS,...METALS], def:'White Snow (SW 9541)', note:''},
+  walls:{name:'Walls and ceiling', list:PAINTS, def:'Warm white', note:''},
+  hardware:{name:'Hardware and faucet', list:METALS, def:'Unlacquered brass', note:'Assumed'},
+  upholstery:{name:'Banquette upholstery', list:FABRICS, def:'Oatmeal linen', note:'Assumed'},
+  appliance:{name:'Appliances', list:METALS, def:'Stainless', note:''}};
+const STYLES = [['shaker','Shaker 400'],['slim','Slim shaker'],['slab','Slab'],['fluted','Fluted'],['bead','Beadboard shaker']];
+const HWS = [['bar','Bar pulls'],['knob','Knobs'],['cup','Cups + knobs'],['none','No pulls']];
+const SPLASH = [['4in','4" ledge'],['mid','To uppers'],['full','Full height']];
+const FLOORS = [['x','Along kitchen (E–W)'],['z','Across (N–S)'],['w5','5" planks'],['w7','7" planks'],['w9','9" planks']];
+
+/* ---------- layout (inches; x east, z south, origin = NW interior corner) ---------- */
+const OUTLINE = [[0,0],[244.5,0],[244.5,90],[272.5,90],[272.5,124],[276,124],[276,189],[144,189],[144,126],[0,126]];
+const BLOCKS = [[0,0,18,18,'Chase'],[157,0,22,8,'Column 22"'],[258,124,18,18,'Pier 18"']];
+const OPENINGS = [ // wall index in OUTLINE order, along-wall from/to measured from segment start
+  {seg:9, a:126-102, b:126-23, bot:32.5, top:88, win:1, src:'v20 (79" window, sill 32.5"; head height assumed)'},
+  {seg:0, a:187, b:217, bot:42, top:84, win:1, src:'Assumed from IKD REV2 (window over sink)'},
+  {seg:6, a:276-205, b:276-172, bot:0, top:82, win:0, src:'REV2 pantry door'},
+  {seg:8, a:0, b:144-48, bot:0, top:CEIL, win:0, src:'Open to living room (12/11 markup)'}];
+const RUNS = {N:{}, N2:{}, E:{splashFrom:0}, I:{over:{N:1,S:0,E:1,W:12}, noSplash:1}, S1:{noSplash:1}, S2:{noSplash:1}, P1:{splashTo:189}, P2:{}};
+const IT = (id,type,label,x,z,w,d,h,face,slot,fronts,run,src,ex={}) => ({id,type,label,x,z,w,d,h,face,slot,fronts,run,src,y:0,...ex});
+function defaultItems(){ return [
+ IT('n0','base','Storage behind head bench',18,0,43,14,BASE_H,'S','perimeter','door2','S1','v20'),
+ IT('n1','base','Wine fridge 24"',61,0,24,24,BASE_H,'S','appliance','wine','N','v20'),
+ IT('n2','base','Steam oven 24"',85,0,24,24,BASE_H,'S','perimeter','oven','N','v20'),
+ IT('n3','base','Dishwasher 24" (panel)',109,0,24,24,BASE_H,'S','perimeter','panel','N','v20'),
+ IT('n4','base','Dishwasher 24" (panel)',133,0,24,24,BASE_H,'S','perimeter','panel','N','v20'),
+ IT('n5','base','Filler',179,0,5,24,BASE_H,'S','perimeter','filler','N2','REV2'),
+ IT('n6','base','Sink base 36"',184,0,36,24,BASE_H,'S','perimeter','sink','N2','REV2',{sink:1}),
+ IT('n7','base','Corner base',220,0,24.5,24,BASE_H,'S','perimeter','door','N2','REV2'),
+ IT('n8','base','Shallow base at column (REV2 item 8)',157,8,22,16,BASE_H,'S','perimeter','door2','N2','markup'),
+ IT('n9','shelf','Open shelf at column',157,8,22,9,1.75,'S','oak','','','markup',{y:52}),
+ IT('n10','shelf','Open shelf at column',157,8,22,9,1.75,'S','oak','','','markup',{y:68}),
+ IT('n11','wall','Short cabinet over shelves',157,8,22,7,10,'S','perimeter','door2','','markup',{y:84.5}),
+ IT('e1','base','Base 20" drawers',220.5,24,20,24,BASE_H,'W','perimeter','drawers3','E','REV2'),
+ IT('e2','range','Range 36"',218.5,44,36,26,36,'W','appliance','','E','REV2'),
+ IT('e3','base','Base 10" (item 18)',220.5,80,10,24,BASE_H,'W','perimeter','door','E','REV2'),
+ IT('u1','wall','Glass upper 24"',61,0,24,15,40,'S','perimeter','glass','','REV2',{y:54.5}),
+ IT('u2','wall','Glass upper 48"',85,0,48,15,40,'S','perimeter','glass','','REV2',{y:54.5}),
+ IT('u3','wall','Glass upper 24"',133,0,24,15,40,'S','perimeter','glass','','REV2',{y:54.5}),
+ IT('u4','wall','Upper 15"',229.5,0,15,15,40,'W','perimeter','door','','REV2',{y:54.5}),
+ IT('u5','wall','Upper 24"',229.5,15,24,15,40,'W','perimeter','door2','','REV2',{y:54.5}),
+ IT('hd','hood','Range hood 36"',223.5,44,36,21,30,'W','hood','','','assumed',{y:66}),
+ IT('u6','wall','Upper 10" (item 25)',229.5,80,10,15,40,'W','perimeter','door','','REV2',{y:54.5}),
+ IT('i1','base','Trash pull-out 15"',128,61,15,24,BASE_H,'N','oak','trash','I','markup'),
+ IT('i3','base','Microwave drawer 24"',143,61,24,24,BASE_H,'N','oak','micro','I','markup'),
+ IT('i2','base','Filler 1"',167,61,1,24,BASE_H,'N','oak','filler','I','markup'),
+ IT('i4','base','Drawers 21"',144,85,21,24,BASE_H,'E','oak','drawers3','I','markup'),
+ IT('i5','base','Drawers 20"',144,106,20,24,BASE_H,'E','oak','drawers3','I','markup'),
+ IT('i6','panel','Island seating side',128,85,41,16,BASE_H,'W','oak','panels','I','markup'),
+ IT('b1','bench','Head bench',18,14,43,26,36,'S','oak','','','v20'),
+ IT('b2','bench','Foot bench',0,86,48,26,36,'N','oak','','','v20'),
+ IT('b3','base','Cabinet behind foot bench',0,112,48,14,BASE_H,'N','perimeter','door2','S2','v20'),
+ IT('hv','hvac','HVAC enclosure',0,37,49,14,29,'E','walls','','','v20'),
+ IT('tb','table','Table 32×52',14,37,32,52,30,'S','oak','','','v20'),
+ IT('s1','stool','Stool',100,66,16,16,26,'E','oak','','','markup'),
+ IT('s2','stool','Stool',100,87,16,16,26,'E','oak','','','markup'),
+ IT('s3','stool','Stool',100,108,16,16,26,'E','oak','','','markup'),
+ IT('p1','fridge','42" built-in fridge (panel)',144,126,42,26,84,'E','oak','fridge','','REV2'),
+ IT('p2','wall','Above-fridge cabinet',144,126,42,26,10,'E','oak','door2','','REV2',{y:84.5}),
+ IT('p3','tall','Tall 15" (item 5)',144,168,15,24,94.5,'E','pantry','tall2','','REV2'),
+ IT('p12','tall','Filler 6"',144,183,6,24,94.5,'E','pantry','filler','','markup'),
+ IT('p13','tall','Thin tall cabinet at pier',248.5,124,18,9.5,94.5,'W','pantry','tall2','','markup'),
+ IT('p4','tall','Tall 17" (item 10)',248.5,90,17,24,94.5,'W','pantry','tall2','','REV2'),
+ IT('p5','tall','Tall 17" (item 11)',248.5,107,17,24,94.5,'W','pantry','tall2','','REV2'),
+ IT('p6','base','Base 23" (item 12)',252,142,23,24,BASE_H,'W','pantry','drawers3','P1','REV2'),
+ IT('p7','base','Base 30" (item 13)',218,165,30,24,BASE_H,'N','pantry','door2','P2','REV2'),
+ IT('p8','base','Corner base 28"',248,165,28,24,BASE_H,'N','pantry','door','P2','REV2'),
+ IT('p9','wall','Upper 23" (item 26)',261,142,23,15,40,'W','pantry','door','','REV2',{y:54.5}),
+ IT('p10','wall','Upper 30" (item 28)',218,174,30,15,40,'N','pantry','door2','','REV2',{y:54.5}),
+ IT('p11','wall','Upper 15" (item 27)',248,174,15,15,40,'N','pantry','door','','REV2',{y:54.5})]; }
+function presetOf(slot, name){ return SLOTS[slot].list.find(p => p.name === name) || SLOTS[slot].list[0]; }
+function slotFromPreset(slot, p){ return {preset:p.name, color:p.color||'#ffffff', color2:p.color2||'', rough:p.rough ?? .5, scale:p.scale||0, photo:null, link:'', note:SLOTS[slot].note||''}; }
+function defaultState(){
+  const fin = {}; for (const k in SLOTS) fin[k] = slotFromPreset(k, presetOf(k, SLOTS[k].def));
+  return {v:3, fin, style:'shaker', hw:'bar', splash:'mid', floorDir:'x', plankW:7, items:defaultItems()};
+}
+let S = defaultState();
+
+/* ---------- procedural textures (tileable) ---------- */
+const PERM = new Uint8Array(512), GR = new Float32Array(256);
+{ let s = 1337; const p = [...Array(256).keys()];
+  for (let i = 255; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1); [p[i], p[j]] = [p[j], p[i]]; }
+  for (let i = 0; i < 512; i++) PERM[i] = p[i & 255];
+  for (let i = 0; i < 256; i++) { s = (s * 16807) % 2147483647; GR[i] = s / 2147483647; } }
+function vn(x, y, px, py){
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf*xf*(3-2*xf), v = yf*yf*(3-2*yf);
+  const x0 = ((xi % px) + px) % px, y0 = ((yi % py) + py) % py, x1 = (x0 + 1) % px, y1 = (y0 + 1) % py;
+  const h = (a, b) => GR[PERM[(PERM[a & 255] + b) & 255]];
+  const a = h(x0,y0), b = h(x1,y0), c = h(x0,y1), d = h(x1,y1);
+  return a + (b-a)*u + (c-a)*v + (a-b-c+d)*u*v;
+}
+function fbm(u, v, fx, fy, oct = 4){ let s = 0, a = .5, n = 0; for (let o = 0; o < oct; o++){ s += a * vn(u*fx, v*fy, fx, fy); n += a; a *= .5; fx *= 2; fy *= 2; } return s / n; }
+const hex2 = h => { const n = parseInt((h||'#888888').slice(1), 16); return [(n>>16)&255, (n>>8)&255, n&255]; };
+const mix = (a, b, t) => a + (b - a) * t;
+function canvasTex(w, h, fn, srgb = true){
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'), im = ctx.createImageData(w, h), d = im.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++){ const r = fn(x / w, y / h, x, y), i = (y * w + x) * 4; d[i] = r[0]; d[i+1] = r[1]; d[i+2] = r[2]; d[i+3] = 255; }
+  ctx.putImageData(im, 0, 0); return c;
+}
+function heightNormal(hc, strength){
+  const w = hc.width, h = hc.height, src = hc.getContext('2d').getImageData(0,0,w,h).data;
+  return canvasTex(w, h, (u, v, x, y) => {
+    const g = (xx, yy) => src[(((yy+h)%h) * w + ((xx+w)%w)) * 4] / 255;
+    const dx = (g(x+1,y) - g(x-1,y)) * strength, dy = (g(x,y+1) - g(x,y-1)) * strength;
+    const l = Math.hypot(dx, dy, 1); return [(-dx/l*.5+.5)*255, (dy/l*.5+.5)*255, (1/l*.5+.5)*255];
+  });
+}
+const TEXC = new Map();
+function texFor(key, make){ if (!TEXC.has(key)) TEXC.set(key, make()); return TEXC.get(key); }
+function toTex(canvas, srgb){ const t = new THREE.CanvasTexture(canvas); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+function woodCanvas(c1, c2, rift){
+  const A = hex2(c1), B = hex2(c2); const R = 512;
+  const col = canvasTex(R, R, (u, v) => {
+    const n = fbm(u, v, 24, 2, 4), warp = fbm(u, v, 3, 1, 3);
+    const ring = rift ? .5 + .5 * Math.sin((u * 90 + warp * 2) * Math.PI * 2) : .5 + .5 * Math.sin((u * 26 + warp * 7 + v * 2) * Math.PI * 2);
+    const t = Math.min(1, Math.max(0, .5 * n + .22 * Math.pow(ring, 4) + .12 * vn(u*160, v*4, 160, 4)));
+    return [mix(A[0],B[0],t), mix(A[1],B[1],t), mix(A[2],B[2],t)];
+  });
+  return col;
+}
+function stoneCanvas(c1, c2, vein){
+  const A = hex2(c1), B = hex2(c2); const R = 1024;
+  return canvasTex(R, R, (u, v) => {
+    const f = fbm(u, v, 3, 3, 5), w = fbm(u + .5, v + .2, 6, 6, 4), cl = fbm(u, v, 4, 4, 3), br = fbm(u + .2, v + .9, 5, 5, 3);
+    const t1 = Math.sin(((u + v * 2) + f * 1.6 + w * .35) * Math.PI * 2);
+    const t2 = Math.sin(((u * 3 - v) + f * 2.4 + w * 1.2) * Math.PI * 2);
+    let vv = (Math.pow(1 - Math.abs(t1), 9) * .85 + Math.pow(1 - Math.abs(t2), 30) * .45) * (.45 + br) + (cl - .5) * .18;
+    vv = Math.min(1, Math.max(0, vv * vein));
+    return [mix(A[0],B[0],vv), mix(A[1],B[1],vv), mix(A[2],B[2],vv)];
+  });
+}
+function tileCanvas(p){
+  const A = hex2(p.color), G = hex2(p.color2), R = 1024, S = 24; // texture covers 24"
+  const grout = .09 / S;
+  const cell = (u, v) => {
+    if (p.pattern === 'subway'){ const row = Math.floor(v * 8), off = row % 2 ? .5/4 : 0; const uu = (u + off) * 4; return {i: Math.floor(uu) + row * 7, fu: uu % 1, fv: (v * 8) % 1, sx:6, sy:3}; }
+    if (p.pattern === 'checker'){ const uu = u * 2, vv = v * 2; return {i: (Math.floor(uu) + Math.floor(vv)) % 2, fu: uu % 1, fv: vv % 1, sx:12, sy:12, chk:1}; }
+    const uu = u * 6, vv = v * 6; return {i: Math.floor(uu) * 13 + Math.floor(vv) * 7, fu: uu % 1, fv: vv % 1, sx:4, sy:4};
+  };
+  const col = canvasTex(R, R, (u, v) => {
+    const c = cell(u, v), gx = grout * S / c.sx, gy = grout * S / c.sy;
+    if (c.fu < gx || c.fu > 1 - gx || c.fv < gy || c.fv > 1 - gy) return G;
+    if (c.chk){ const base = c.i ? hex2(p.color2) : A; const n = fbm(u, v, 6, 6, 4) - .5; return [base[0] + n*30, base[1] + n*30, base[2] + n*30]; }
+    const j = (GR[(c.i * 31 + 7) & 255] - .5) * (p.pattern === 'zellige' ? 26 : 6);
+    const n = (fbm(u, v, 48, 48, 3) - .5) * (p.pattern === 'zellige' ? 22 : 4);
+    const edge = Math.min(c.fu, 1 - c.fu, c.fv, 1 - c.fv); const e = edge < .08 ? (.08 - edge) * 120 : 0;
+    return [A[0] + j + n - e, A[1] + j + n - e, A[2] + j + n - e];
+  });
+  const hgt = canvasTex(R, R, (u, v) => {
+    const c = cell(u, v), gx = grout * S / c.sx, gy = grout * S / c.sy;
+    if (c.fu < gx || c.fu > 1 - gx || c.fv < gy || c.fv > 1 - gy) return [40,40,40];
+    const edge = Math.min(c.fu, 1 - c.fu, c.fv, 1 - c.fv);
+    const pil = Math.min(1, edge * (p.pattern === 'zellige' ? 9 : 30));
+    const n = p.pattern === 'zellige' ? fbm(u, v, 24, 24, 3) * 60 : 0;
+    return [140 + pil * 80 + n, 0, 0];
+  });
+  return {col, nrm: heightNormal(hgt, p.pattern === 'zellige' ? 3 : 2)};
+}
+function plankCanvas(c1, c2, pw){
+  const A = hex2(c1), B = hex2(c2), W = 1024, H = 2048, cols = 6, TW = pw * cols, TH = TW * 2;
+  const breaks = []; for (let c = 0; c < cols; c++){ const arr = []; let y = GR[c * 17 & 255] * TH; let k = 0; arr.push(y % TH); while (k++ < 6){ y += 30 + GR[(c * 31 + k * 7) & 255] * 50; if (y - arr[0] >= TH - 18) break; arr.push(y % TH); } breaks.push(arr.sort((a,b)=>a-b)); }
+  const plankId = (ux, vy) => { const c = Math.min(cols - 1, Math.floor(ux / pw)); const br = breaks[c]; let k = br.findIndex(b => b > vy); if (k < 0) k = 0; return {c, k, fx: (ux % pw) / pw, dist: Math.min(...br.map(b => Math.min(Math.abs(b - vy), TH - Math.abs(b - vy))))}; };
+  const col = canvasTex(W, H, (u, v) => {
+    const ux = u * TW, vy = v * TH, p = plankId(ux, vy);
+    if (p.fx < .012 || p.fx > .988 || p.dist < .06) return [mix(B[0],0,.35), mix(B[1],0,.35), mix(B[2],0,.35)];
+    const tone = (GR[(p.c * 13 + p.k * 29) & 255] - .5) * .5;
+    const n = fbm(u + p.k * .37, v, 12, 3, 4), r = .5 + .5 * Math.sin((u * 140 + fbm(u, v + p.k * .21, 4, 2, 3) * 6) * Math.PI * 2);
+    const t = Math.min(1, Math.max(0, .45 * n + .3 * Math.pow(r, 4) + tone + .1));
+    return [mix(A[0],B[0],t), mix(A[1],B[1],t), mix(A[2],B[2],t)];
+  });
+  const hgt = canvasTex(W / 2, H / 2, (u, v) => { const p = plankId(u * TW, v * TH); const e = Math.min(p.fx, 1 - p.fx) * pw; return [Math.min(1, e / .12, p.dist / .12) * 180 + fbm(u, v, 24, 6, 2) * 50, 0, 0]; });
+  return {col, nrm: heightNormal(hgt, 2.5), TW, TH};
+}
+function weaveCanvas(){ return canvasTex(256, 256, (u, v) => { const a = Math.sin(u * Math.PI * 2 * 24), b = Math.sin(v * Math.PI * 2 * 24); const t = .86 + .06 * (u * 48 % 2 < 1 ? a : b) + (fbm(u, v, 32, 32, 2) - .5) * .12; return [t*255, t*255, t*255]; }); }
+function fluteCanvas(period, groove){
+  return canvasTex(64, 4, (u) => {
+    let nx;
+    if (groove){ const d = Math.abs(u - .5); nx = d < .06 ? (u < .5 ? -.7 : .7) : 0; }
+    else { const s = (u - .5) * 2; nx = s / Math.sqrt(Math.max(.05, 1 - s * s)) * .55; }
+    const l = Math.hypot(nx, 1); return [(nx / l * .5 + .5) * 255, 128, (1 / l * .5 + .5) * 255];
+  });
+}
+function brickCanvas(){
+  return canvasTex(512, 512, (u, v) => {
+    const row = Math.floor(v * 24), off = row % 2 ? .5 : 0, bu = (u * 8 + off) % 1, bv = (v * 24) % 1;
+    if (bu < .04 || bv < .12) return [176,168,156];
+    const j = (GR[(Math.floor(u * 8 + off) * 7 + row * 13) & 255] - .5) * 40, n = (fbm(u, v, 64, 64, 2) - .5) * 30;
+    return [150 + j + n, 82 + j * .5 + n, 60 + n];
+  });
+}
+
+/* ---------- materials ---------- */
+const STD = {
+  toe: new THREE.MeshStandardMaterial({color:'#2a2826', roughness:.8}),
+  dark: new THREE.MeshStandardMaterial({color:'#111214', roughness:.35}),
+  black: new THREE.MeshPhysicalMaterial({color:'#08090a', roughness:.05, clearcoat:1}),
+  glass: new THREE.MeshPhysicalMaterial({color:'#f4fbf8', roughness:.03, transmission:.92, thickness:.2, ior:1.5, metalness:0, specularIntensity:1}),
+  frame: new THREE.MeshStandardMaterial({color:'#2b2622', roughness:.45, metalness:.4}),
+  interior: new THREE.MeshStandardMaterial({color:'#efeeea', roughness:.6}),
+  sinkm: new THREE.MeshStandardMaterial({color:'#c3c5c7', roughness:.25, metalness:1}),
+  grate: new THREE.MeshStandardMaterial({color:'#151515', roughness:.6, metalness:.3}),
+  bulb: new THREE.MeshStandardMaterial({color:'#fff', emissive:'#ffe2b5', emissiveIntensity:6}),
+  shade: new THREE.MeshStandardMaterial({color:'#efe7d8', roughness:.9, side:THREE.DoubleSide, emissive:'#ffdcae', emissiveIntensity:.25}),
+  down: new THREE.MeshStandardMaterial({color:'#fff', emissive:'#fff1dc', emissiveIntensity:3}),
+  wine: new THREE.MeshStandardMaterial({color:'#1a1514', roughness:.7, emissive:'#3a2a1a', emissiveIntensity:.4})};
+const photoTex = new Map();
+function loadPhoto(url){
+  if (photoTex.has(url)) return photoTex.get(url);
+  const t = new THREE.TextureLoader().load(url, () => { status('Sample photo applied.'); }, undefined, () => status('That photo could not be loaded.'));
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; photoTex.set(url, t); return t;
+}
+const MATS = {};
+function rep(t, sx, sy, rot){ const c = t.clone(); c.needsUpdate = true; c.repeat.set(1 / sx, 1 / sy); if (rot){ c.rotation = Math.PI / 2; } return c; }
+function buildMat(slot, variant = ''){
+  let f = S.fin[slot]; let p = presetOf(slot, f.preset);
+  if (slot === 'splash' && p.kind === 'match'){ f = S.fin.counter; p = presetOf('counter', f.preset); }
+  const m = new THREE.MeshPhysicalMaterial({color:f.color, roughness:f.rough, metalness:0});
+  if (f.photo && f.photo.url){
+    const sc = f.scale || 24; m.map = rep(loadPhoto(f.photo.url), sc, sc, false); m.color.set('#ffffff');
+  } else if (p.kind === 'wood'){
+    const key = 'w' + f.color + f.color2 + (p.rift||0); const cv = texFor(key, () => woodCanvas(f.color, f.color2 || p.color2, p.rift));
+    m.map = rep(texFor(key + 't', () => toTex(cv, true)), 24, 48); m.color.set('#ffffff');
+    m.normalMap = rep(texFor(key + 'n', () => toTex(heightNormal(cv, 1.2), false)), 24, 48); m.normalScale.set(.25, .25);
+  } else if (p.kind === 'stone'){
+    const key = 's' + f.color + f.color2 + p.vein; const cv = texFor(key, () => stoneCanvas(f.color, f.color2 || p.color2, p.vein));
+    const sc = f.scale || 66; m.map = rep(texFor(key + 't', () => toTex(cv, true)), sc, sc); m.color.set('#ffffff');
+    if (f.rough < .2) { m.clearcoat = .6; m.clearcoatRoughness = .06; }
+  } else if (p.kind === 'tile'){
+    const key = 't' + p.name + f.color + f.color2; const tc = texFor(key, () => tileCanvas({...p, color:f.color, color2:f.color2 || p.color2}));
+    const sc = f.scale || 24; m.map = rep(texFor(key + 't', () => toTex(tc.col, true)), sc, sc); m.normalMap = rep(texFor(key + 'n', () => toTex(tc.nrm, false)), sc, sc); m.color.set('#ffffff'); m.clearcoat = .5; m.clearcoatRoughness = .1;
+  } else if (p.kind === 'plank'){
+    const key = 'p' + f.color + f.color2 + S.plankW; const pc = texFor(key, () => plankCanvas(f.color, f.color2 || p.color2, S.plankW));
+    const rot = S.floorDir === 'x';
+    m.map = rep(texFor(key + 't', () => toTex(pc.col, true)), pc.TW, pc.TH, rot); m.normalMap = rep(texFor(key + 'n', () => toTex(pc.nrm, false)), pc.TW, pc.TH, rot); m.normalScale.set(.35, .35); m.color.set('#ffffff');
+    if (rot) { m.map.repeat.set(1 / pc.TH, 1 / pc.TW); m.normalMap.repeat.set(1 / pc.TH, 1 / pc.TW); }
+  } else if (p.kind === 'metal'){ m.metalness = slot === 'appliance' || p.name !== 'Matte black' ? 1 : .35; }
+  else if (p.kind === 'fabric'){ m.map = rep(texFor('weave', () => toTex(weaveCanvas(), true)), .6, .6); m.sheen = 1; m.sheenColor = new THREE.Color(f.color).multiplyScalar(1.2); m.sheenRoughness = .7; }
+  else if (p.kind === 'leather'){ m.clearcoat = .2; }
+  if (variant === 'flute' || variant === 'bead'){
+    m.normalMap = rep(texFor(variant, () => toTex(fluteCanvas(1, variant === 'bead'), false)), variant === 'bead' ? 3 : .75, 1); m.normalScale.set(1, 1);
+  }
+  return m;
+}
+function mat(slot, variant = ''){ const k = slot + '|' + variant; if (!MATS[k]) MATS[k] = buildMat(slot, variant); return MATS[k]; }
+function refreshMats(slots){
+  if (pt.on) stopPT();
+  for (const k of Object.keys(MATS)){ const [s, v] = k.split('|'); if (!slots || slots.includes(s) || (s === 'splash' && slots.includes('counter'))){ MATS[k].dispose(); MATS[k] = buildMat(s, v); } }
+  scene.traverse(o => { if (o.isMesh && o.userData.slot){ o.material = mat(o.userData.slot, o.userData.variant || ''); } });
+}
+
+/* ---------- geometry helpers ---------- */
+function boxUV(g, ox = 0, oy = 0, oz = 0){
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++){
+    const x = p.getX(i) + ox, y = p.getY(i) + oy, z = p.getZ(i) + oz, ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i));
+    if (ax > .5) uv.setXY(i, z, y); else if (ay > .5) uv.setXY(i, x, z); else uv.setXY(i, x, y);
+  }
+  uv.needsUpdate = true; return g;
+}
+function bx(parent, x0, y0, z0, w, h, d, m, slot, variant){
+  if (w <= .01 || h <= .01 || d <= .01) return null;
+  const g = new THREE.BoxGeometry(w, h, d); g.translate(w/2, h/2, d/2); boxUV(g, x0, y0, z0);
+  const mesh = new THREE.Mesh(g, slot ? mat(slot, variant) : m); mesh.position.set(x0, y0, z0);
+  if (slot) { mesh.userData.slot = slot; mesh.userData.variant = variant || ''; }
+  mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
+}
+function cyl(parent, r, h, x, y, z, m, slot, axis = 'y', seg = 20){
+  const g = new THREE.CylinderGeometry(r, r, h, seg); const mesh = new THREE.Mesh(g, slot ? mat(slot) : m);
+  if (slot) mesh.userData.slot = slot;
+  if (axis === 'x') mesh.rotation.z = Math.PI / 2; if (axis === 'z') mesh.rotation.x = Math.PI / 2;
+  mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = true; parent.add(mesh); return mesh;
+}
+
+/* ---------- fronts ---------- */
+function pull(g, cx, cy, z, orient, len, kind){
+  const hw = S.hw; if (hw === 'none' || kind === 'oven') return;
+  const useKnob = hw === 'knob' || (hw === 'cup' && orient === 'v');
+  if (useKnob){ cyl(g, .25, 1, cx, cy, z + .5, null, 'hardware', 'z', 12); const s = new THREE.Mesh(new THREE.SphereGeometry(.62, 20, 14), mat('hardware')); s.userData.slot = 'hardware'; s.position.set(cx, cy, z + 1.15); s.scale.z = .75; s.castShadow = true; g.add(s); return; }
+  if (hw === 'cup'){ const c = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, 3.2, 20, 1, false, Math.PI / 2, Math.PI), mat('hardware')); c.userData.slot = 'hardware'; c.rotation.z = Math.PI / 2; c.position.set(cx, cy + .4, z + .05); c.castShadow = true; g.add(c); return; }
+  const L = len;
+  if (orient === 'h'){ cyl(g, .25, L, cx, cy, z + 1.2, null, 'hardware', 'x', 14); cyl(g, .2, 1.2, cx - L/2 + .6, cy, z + .6, null, 'hardware', 'z', 10); cyl(g, .2, 1.2, cx + L/2 - .6, cy, z + .6, null, 'hardware', 'z', 10); }
+  else { cyl(g, .25, L, cx, cy, z + 1.2, null, 'hardware', 'y', 14); cyl(g, .2, 1.2, cx, cy - L/2 + .6, z + .6, null, 'hardware', 'z', 10); cyl(g, .2, 1.2, cx, cy + L/2 - .6, z + .6, null, 'hardware', 'z', 10); }
+}
+function styledFront(g, x, y, w, h, z, slot){
+  const st = S.style, T = .75;
+  if (st === 'slab' || st === 'fluted' || w < 7 || h < 7){ bx(g, x, y, z, w, h, T, null, slot, st === 'fluted' ? 'flute' : ''); return; }
+  const r = st === 'slim' ? 1.25 : 2.5;
+  bx(g, x, y, z, r, h, T, null, slot); bx(g, x + w - r, y, z, r, h, T, null, slot);
+  bx(g, x + r, y, z, w - 2*r, r, T, null, slot); bx(g, x + r, y + h - r, z, w - 2*r, r, T, null, slot);
+  bx(g, x + r, y + r, z, w - 2*r, h - 2*r, .4, null, slot, st === 'bead' ? 'bead' : '');
+}
+function glassFront(g, x, y, w, h, z, slot){
+  const r = S.style === 'slim' || S.style === 'slab' ? 1.25 : 2.25, T = .75;
+  bx(g, x, y, z, r, h, T, null, slot); bx(g, x + w - r, y, z, r, h, T, null, slot);
+  bx(g, x + r, y, z, w - 2*r, r, T, null, slot); bx(g, x + r, y + h - r, z, w - 2*r, r, T, null, slot);
+  bx(g, x + r, y + r, z + .3, w - 2*r, h - 2*r, .15, STD.glass);
+}
+function frontRects(it){
+  const tall = it.type === 'tall' || it.type === 'fridge', wall = it.type === 'wall';
+  const y0 = wall ? 0 : 4, H = it.h - y0, W = it.w, gp = .125, out = [];
+  const R = (x, y, w, h, kind, hinge) => out.push({x: x + gp/2, y: y + gp/2, w: w - gp, h: h - gp, kind, hinge});
+  const doors = (y, h, n, kind = 'door') => { const dw = W / n; for (let i = 0; i < n; i++) R(i * dw, y, dw, h, kind, n === 1 ? 'L' : (i ? 'R' : 'L')); };
+  const f = it.fronts || 'door';
+  if (f === 'door') doors(y0, H, W > 24.1 ? 2 : 1);
+  else if (f === 'door2') doors(y0, H, W > 20 ? 2 : 1);
+  else if (f === 'glass') doors(y0, H, W > 24.1 ? 2 : 1, 'glass');
+  else if (f === 'drawers3'){ const a = 6.25, b = (H - a) * .42; R(0, y0 + H - a, W, a, 'drawer'); R(0, y0 + H - a - b, W, b, 'drawer'); R(0, y0, W, H - a - b, 'drawer'); }
+  else if (f === 'drawers2'){ R(0, y0 + H/2, W, H/2, 'drawer'); R(0, y0, W, H/2, 'drawer'); }
+  else if (f === 'sink'){ R(0, y0 + H - 6.25, W, 6.25, 'false'); doors(y0, H - 6.25, 2); }
+  else if (f === 'panel' || f === 'trash') R(0, y0, W, H, 'drawer');
+  else if (f === 'filler') R(0, y0, W, H, 'false');
+  else if (f === 'oven'){ R(0, y0 + H - 18, W, 18, 'oven'); R(0, y0, W, H - 18, 'drawer'); }
+  else if (f === 'micro'){ R(0, y0 + H - 15, W, 15, 'micro'); R(0, y0, W, H - 15, 'drawer'); }
+  else if (f === 'wine') R(0, y0, W, H, 'wine');
+  else if (f === 'fridge'){ const top = H * .64; doors(y0 + H - top, top, 2, 'tdoor'); R(0, y0, W, H - top, 'drawer'); }
+  else if (f === 'tall2'){ const lo = 50 - y0; R(0, y0, W, lo, 'tdoorlo', 'L'); R(0, y0 + lo, W, H - lo, 'tdoor', 'L'); }
+  else if (f === 'panels'){ const n = Math.max(1, Math.round(W / 24)); for (let i = 0; i < n; i++) R(i * W / n, y0, W / n, H, 'false'); }
+  return out;
+}
+function buildFronts(g, it, zf){
+  const slot = it.slot, wall = it.type === 'wall';
+  for (const r of frontRects(it)){
+    const cx = r.x + r.w / 2, zt = zf + .75;
+    if (r.kind === 'glass'){ glassFront(g, r.x, r.y, r.w, r.h, zf, slot); pull(g, r.hinge === 'L' ? r.x + r.w - 1.5 : r.x + 1.5, r.y + 3.5, zt, 'v', 6, 'door'); continue; }
+    if (r.kind === 'oven'){ bx(g, r.x, r.y, zf, r.w, r.h, .75, STD.black); bx(g, r.x, r.y + r.h - 3, zf + .75, r.w, 3, .2, null, 'appliance'); cyl(g, .35, r.w - 4, cx, r.y + r.h - 4.5, zf + 1.6, null, 'appliance', 'x'); continue; }
+    if (r.kind === 'micro'){ bx(g, r.x, r.y, zf, r.w, r.h, .75, null, 'appliance'); bx(g, r.x + 2, r.y + 2, zf + .76, r.w - 4, r.h - 6, .05, STD.black); cyl(g, .35, r.w - 6, cx, r.y + r.h - 2, zf + 1.6, null, 'appliance', 'x'); continue; }
+    if (r.kind === 'wine'){ bx(g, r.x, r.y, zf, r.w, r.h, .75, STD.frame); bx(g, r.x + 1.5, r.y + 2, zf + .3, r.w - 3, r.h - 3.5, .15, STD.glass);
+      for (let k = 0; k < 5; k++) bx(g, r.x + 2, r.y + 3 + k * 5.4, zf - 6, r.w - 4, 1.2, 6, STD.wine);
+      cyl(g, .3, r.h - 8, r.x + r.w - 2.2, r.y + r.h / 2, zf + 1.4, null, 'appliance'); continue; }
+    if (r.kind === 'false'){ styledFront(g, r.x, r.y, r.w, r.h, zf, slot); continue; }
+    styledFront(g, r.x, r.y, r.w, r.h, zf, slot);
+    if (r.kind === 'drawer'){ const L = r.w <= 18 ? 6 : r.w <= 30 ? 8 : 12; const py = r.h > 12 ? r.y + r.h - 3 : r.y + r.h / 2; pull(g, cx, py, zt, 'h', Math.min(L, r.w - 3), 'drawer'); }
+    else { const px = r.hinge === 'L' ? r.x + r.w - 1.6 : r.x + 1.6; let py, L = 6;
+      if (wall) py = r.y + 3.5; else if (r.kind === 'tdoor'){ py = r.kind === 'tdoor' && it.type === 'fridge' ? r.y + 10 : r.y + 5; L = it.type === 'fridge' ? 18 : 8; }
+      else if (r.kind === 'tdoorlo'){ py = r.y + r.h - 5; L = 8; } else py = r.y + r.h - 3.5;
+      pull(g, px, py, zt, 'v', L, 'door'); }
+  }
+}
+
+/* ---------- item builders (local: width x, height y, back z=0, front z=d) ---------- */
+function carcass(g, it, hollow){
+  const wall = it.type === 'wall', y0 = wall ? 0 : 4, d = it.d - .75, H = it.h - y0, s = it.slot;
+  if (!wall) bx(g, .5, 0, 0, it.w - 1, 4, d - 3, STD.toe);
+  if (!hollow){ bx(g, 0, y0, 0, it.w, H, d, null, s); return; }
+  const T = .75; bx(g, 0, y0, 0, T, H, d, null, s); bx(g, it.w - T, y0, 0, T, H, d, null, s); bx(g, 0, y0, 0, it.w, T, d, null, s); bx(g, 0, y0 + H - T, 0, it.w, T, d, null, s); bx(g, T, y0, 0, it.w - 2*T, H, .5, null, s);
+  for (let k = 1; k < 3; k++) bx(g, T, y0 + H * k / 3, .5, it.w - 2*T, .75, d - 1.5, STD.glass);
+}
+function buildItem(it){
+  const g = new THREE.Group(), t = it.type, s = it.slot;
+  if (t === 'base' || t === 'wall' || t === 'tall' || t === 'fridge' || t === 'panel'){
+    const hollow = it.fronts === 'glass';
+    carcass(g, it, hollow || it.fronts === 'wine');
+    buildFronts(g, it, it.d - .75);
+  } else if (t === 'range'){
+    const a = 'appliance';
+    bx(g, 0, 0, 0, it.w, 4, it.d - 3, STD.toe); bx(g, 0, 4, 0, it.w, 31, it.d - .75, null, a);
+    bx(g, 0, 35, 0, it.w, 1, it.d - .75, STD.grate); bx(g, 0, 35, 0, it.w, 5, 2, null, a);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++){ const gx = 1 + i * (it.w - 2) / 3, gz = 3 + j * (it.d - 5) / 2; bx(g, gx + .3, 36, gz + .3, (it.w - 2) / 3 - .6, .6, (it.d - 5) / 2 - .6, STD.grate); cyl(g, 1.6, .5, gx + (it.w - 2) / 6, 36.4, gz + (it.d - 5) / 4, STD.dark); }
+    bx(g, 1, 6, it.d - .75, it.w - 2, 22, .75, null, a); bx(g, 4, 10, it.d, it.w - 8, 12, .1, STD.black);
+    cyl(g, .45, it.w - 6, it.w / 2, 26.5, it.d + 1.6, null, a, 'x');
+    for (let i = 0; i < 6; i++) cyl(g, .9, 1.2, 3.5 + i * (it.w - 7) / 5, 31.5, it.d + .3, STD.dark, null, 'z');
+  } else if (t === 'hood'){
+    const w = it.w, d = it.d; bx(g, 0, 0, 0, w + 1, 7, d, null, s);
+    const fg = frustum(w + 1, d, 24, 14, 13); const fm = new THREE.Mesh(fg, mat(s)); fm.userData.slot = s; fm.position.set((w + 1) / 2, 7, 0); fm.castShadow = true; g.add(fm);
+    bx(g, (w + 1) / 2 - 12, 20, 0, 24, CEIL - it.y - 20, 14, null, s);
+    bx(g, 2, -.2, 2, w - 3, .3, d - 4, STD.grate);
+  } else if (t === 'bench'){
+    const back = 4;
+    bx(g, 0, 0, back, it.w, 3, it.d - back - 3, STD.toe);
+    bx(g, 0, 3, back, it.w, 12, it.d - back, null, s);
+    const n = Math.max(1, Math.round(it.w / 24)); for (let i = 0; i < n; i++) styledFront(g, i * it.w / n + .1, 3.2, it.w / n - .2, 11.6, it.d - .01, s);
+    bx(g, 0, 0, 0, it.w, it.h, back - 1.5, null, s);
+    const cu = new THREE.Mesh(new RoundedBoxGeometry(it.w - .5, 4, it.d - back - .5, 4, 1.2), mat('upholstery')); cu.userData.slot = 'upholstery'; cu.position.set(it.w / 2, 17, back + (it.d - back) / 2); cu.castShadow = cu.receiveShadow = true; g.add(cu);
+    const bk = new RoundedBoxGeometry(it.w - .5, it.h - 20, 3.5, 4, 1.4); const bm = new THREE.Mesh(bk, mat('upholstery')); bm.userData.slot = 'upholstery'; bm.position.set(it.w / 2, 19 + (it.h - 20) / 2, back - 1.5 + 2.2); bm.rotation.x = -.1; bm.castShadow = bm.receiveShadow = true; g.add(bm);
+  } else if (t === 'table'){
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.25, 72), mat(s)); top.userData.slot = s; top.scale.set(it.w / 2, 1, it.d / 2); top.position.set(it.w / 2, it.h - .62, it.d / 2); top.castShadow = top.receiveShadow = true; g.add(top);
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(3, 4.5, it.h - 2.5, 32), mat(s)); ped.userData.slot = s; ped.position.set(it.w / 2, (it.h - 2.5) / 2 + 1.2, it.d / 2); ped.castShadow = true; g.add(ped);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.25, 48), mat(s)); base.userData.slot = s; base.scale.set(10, 1, 14); base.position.set(it.w / 2, .62, it.d / 2); base.castShadow = true; g.add(base);
+  } else if (t === 'stool'){
+    const c = it.w / 2; cyl(g, 7.5, 2, c, it.h - 1, c, null, s, 'y', 32);
+    const cu = new THREE.Mesh(new THREE.CylinderGeometry(7, 7.2, 1.3, 32), mat('upholstery')); cu.userData.slot = 'upholstery'; cu.position.set(c, it.h + .6, c); cu.castShadow = true; g.add(cu);
+    for (const [dx, dz] of [[-5,-5],[5,-5],[-5,5],[5,5]]) cyl(g, .45, it.h - 2, c + dx, (it.h - 2) / 2, c + dz, null, 'hardware', 'y', 10);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(7.07, .3, 8, 40), mat('hardware')); ring.userData.slot = 'hardware'; ring.rotation.x = Math.PI / 2; ring.position.set(c, 9, c); g.add(ring);
+  } else if (t === 'hvac'){
+    bx(g, 0, 0, 0, it.w, it.h, it.d, null, 'walls'); for (let k = 0; k < 10; k++) bx(g, 2 + k * (it.w - 4) / 10, it.h, 2, (it.w - 4) / 10 - .6, .1, it.d - 4, STD.dark);
+  } else if (t === 'shelf'){ bx(g, 0, 0, 0, it.w, it.h, it.d, null, s); }
+  g.traverse(o => { if (o.isMesh) o.userData.itemId = it.id; });
+  return g;
+}
+function frustum(bw, bd, tw, td, h){
+  const v = [[-bw/2,0,0],[bw/2,0,0],[bw/2,0,bd],[-bw/2,0,bd],[-tw/2,h,0],[tw/2,h,0],[tw/2,h,td],[-tw/2,h,td]];
+  const f = [[3,2,6,7],[1,0,4,5],[0,3,7,4],[2,1,5,6],[7,6,5,4]]; const pos = [], uv = [];
+  for (const q of f){ for (const k of [0,1,2,0,2,3]){ const p = v[q[k]]; pos.push(...p); uv.push(p[0], p[1] + p[2]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
+}
+const FACE_ROT = {S:0, N:Math.PI, E:Math.PI / 2, W:-Math.PI / 2};
+const fp = it => (it.face === 'S' || it.face === 'N') ? {sx: it.w, sz: it.d} : {sx: it.d, sz: it.w};
+function place(it, g){
+  const {sx, sz} = fp(it); const outer = new THREE.Group(); g.position.set(-it.w / 2, 0, -it.d / 2); outer.add(g);
+  outer.rotation.y = FACE_ROT[it.face]; outer.position.set(it.x + sx / 2, it.y || 0, it.z + sz / 2); outer.userData.itemId = it.id; return outer;
+}
+
+/* ---------- counters + backsplash ---------- */
+function rectOf(it){ const {sx, sz} = fp(it); return {x1: it.x, z1: it.z, x2: it.x + sx, z2: it.z + sz}; }
+function buildDerived(group){
+  const byRun = {};
+  for (const it of S.items) if (it.run) (byRun[it.run] ||= []).push(it);
+  for (const run in byRun){
+    const items = byRun[run], cfg = RUNS[run] || {}, face = items[0].face;
+    const counterItems = items.filter(i => i.type === 'base' || i.type === 'panel');
+    let rects = counterItems.map(i => ({...rectOf(i), sinks: i.sink ? [i] : []}));
+    let merged = true;
+    while (merged){ merged = false;
+      outer: for (let a = 0; a < rects.length; a++) for (let b = a + 1; b < rects.length; b++){
+        const A = rects[a], B = rects[b], ox = Math.min(A.x2, B.x2) - Math.max(A.x1, B.x1), oz = Math.min(A.z2, B.z2) - Math.max(A.z1, B.z1);
+        if (ox > -.6 && oz > -.6){ rects[a] = {x1: Math.min(A.x1, B.x1), z1: Math.min(A.z1, B.z1), x2: Math.max(A.x2, B.x2), z2: Math.max(A.z2, B.z2), sinks: [...A.sinks, ...B.sinks]}; rects.splice(b, 1); merged = true; break outer; }
+      } }
+    const ov = {N:0, S:0, E:0, W:0, ...(cfg.over || {[face]: 1})};
+    for (const r of rects){
+      const x1 = r.x1 - ov.W, x2 = r.x2 + ov.E, z1 = r.z1 - ov.N, z2 = r.z2 + ov.S, y = BASE_H;
+      let holes = r.sinks.map(sk => { const c = rectOf(sk); const cx = (c.x1 + c.x2) / 2, cz = (c.z1 + c.z2) / 2; return face === 'S' ? {x1: cx - 16, x2: cx + 16, z1: c.z2 - 3 - 18, z2: c.z2 - 3} : face === 'N' ? {x1: cx - 16, x2: cx + 16, z1: c.z1 + 3, z2: c.z1 + 21} : face === 'E' ? {x1: c.x2 - 21, x2: c.x2 - 3, z1: cz - 16, z2: cz + 16} : {x1: c.x1 + 3, x2: c.x1 + 21, z1: cz - 16, z2: cz + 16}; });
+      const slab = (a, b, c, d) => bx(group, a, y, c, b - a, CT, d - c, null, 'counter');
+      if (!holes.length) slab(x1, x2, z1, z2);
+      else { const h = holes[0]; slab(x1, h.x1, z1, z2); slab(h.x2, x2, z1, z2); slab(h.x1, h.x2, z1, h.z1); slab(h.x1, h.x2, h.z2, z2);
+        const bd = 9, by = y + CT - bd; bx(group, h.x1, by, h.z1, h.x2 - h.x1, .2, h.z2 - h.z1, STD.sinkm); bx(group, h.x1, by, h.z1, .2, bd, h.z2 - h.z1, STD.sinkm); bx(group, h.x2 - .2, by, h.z1, .2, bd, h.z2 - h.z1, STD.sinkm); bx(group, h.x1, by, h.z1, h.x2 - h.x1, bd, .2, STD.sinkm); bx(group, h.x1, by, h.z2 - .2, h.x2 - h.x1, bd, .2, STD.sinkm);
+        const fx = (h.x1 + h.x2) / 2, fz = face === 'S' ? h.z1 - 2.2 : h.z2 + 2.2; cyl(group, .6, 15, fx, y + CT + 7.5, fz, null, 'hardware');
+        const sp = new THREE.Mesh(new THREE.TorusGeometry(4, .5, 12, 24, Math.PI), mat('hardware')); sp.userData.slot = 'hardware'; sp.position.set(fx, y + CT + 15, fz + (face === 'S' ? 4 : -4)); sp.rotation.y = Math.PI / 2; sp.castShadow = true; group.add(sp);
+        cyl(group, .45, 3, fx + 3, y + CT + 1.5, fz, null, 'hardware'); }
+    }
+    if (!cfg.noSplash && (face === 'S' || face === 'N')){ const top0 = S.splash === '4in' ? BASE_H + CT + 4 : S.splash === 'mid' ? 54.5 : 94.5;
+      for (const r of rects) for (const [bx0, bz0, bw, bd] of BLOCKS){ if (bx0 >= r.x2 || bx0 + bw <= r.x1 || bz0 >= r.z2 || bz0 + bd <= r.z1) continue;
+        const zf = face === 'S' ? bz0 + bd : bz0 - .5; bx(group, bx0, BASE_H + CT, zf, bw, top0 - BASE_H - CT, .5, null, 'splash'); } }
+    if (cfg.noSplash || S.items.every(i => i.run !== run)) continue;
+    const all = items.map(rectOf), x1 = Math.min(...all.map(r => r.x1)), x2 = Math.max(...all.map(r => r.x2)), z1 = Math.min(...all.map(r => r.z1)), z2 = Math.max(...all.map(r => r.z2));
+    const top = S.splash === '4in' ? BASE_H + CT + 4 : S.splash === 'mid' ? 54.5 : 94.5, y1 = BASE_H + CT;
+    let spans;
+    if (face === 'S') spans = {axis:'x', at: z1, a: cfg.splashFrom ?? x1, b: cfg.splashTo ?? x2, dir: 1};
+    else if (face === 'N') spans = {axis:'x', at: z2, a: cfg.splashFrom ?? x1, b: cfg.splashTo ?? x2, dir: -1};
+    else if (face === 'W') spans = {axis:'z', at: x2, a: cfg.splashFrom ?? z1, b: cfg.splashTo ?? z2, dir: -1};
+    else spans = {axis:'z', at: x1, a: cfg.splashFrom ?? z1, b: cfg.splashTo ?? z2, dir: 1};
+    let rs = [{a: spans.a, b: spans.b, y1, y2: top}];
+    for (const w of worldOpenings()) if (w.axis === spans.axis && Math.abs(w.at - spans.at) < 1){
+      const nr = []; for (const r of rs){ if (w.b <= r.a || w.a >= r.b || w.top <= r.y1 || w.bot >= r.y2){ nr.push(r); continue; }
+        if (w.a > r.a) nr.push({...r, b: w.a}); if (w.b < r.b) nr.push({...r, a: w.b}); const ia = Math.max(r.a, w.a), ib = Math.min(r.b, w.b);
+        if (w.bot > r.y1) nr.push({a: ia, b: ib, y1: r.y1, y2: w.bot}); if (w.top < r.y2) nr.push({a: ia, b: ib, y1: w.top, y2: r.y2}); } rs = nr; }
+    const T = .5;
+    for (const r of rs){ if (spans.axis === 'x') bx(group, r.a, r.y1, spans.dir > 0 ? spans.at : spans.at - T, r.b - r.a, r.y2 - r.y1, T, null, 'splash');
+      else bx(group, spans.dir > 0 ? spans.at : spans.at - T, r.y1, r.a, T, r.y2 - r.y1, r.b - r.a, null, 'splash'); }
+  }
+}
+
+/* ---------- shell ---------- */
+function segs(){ return OUTLINE.map((a, i) => { const b = OUTLINE[(i + 1) % OUTLINE.length]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; return {a, b, L, t, n: [t[1], -t[0]], i}; }); }
+function worldOpenings(){ const sg = segs(); return OPENINGS.map(o => { const s = sg[o.seg]; const pa = [s.a[0] + s.t[0] * o.a, s.a[1] + s.t[1] * o.a], pb = [s.a[0] + s.t[0] * o.b, s.a[1] + s.t[1] * o.b];
+  const axis = Math.abs(s.t[0]) > .5 ? 'x' : 'z'; return {axis, at: axis === 'x' ? s.a[1] : s.a[0], a: Math.min(pa[axis === 'x' ? 0 : 1], pb[axis === 'x' ? 0 : 1]), b: Math.max(pa[axis === 'x' ? 0 : 1], pb[axis === 'x' ? 0 : 1]), bot: o.bot, top: o.top, win: o.win, seg: o.seg, o}; }); }
+const wallGroups = [], backdrops = []; let ceilingMesh;
+function buildShell(root){
+  const T = 6, sg = segs();
+  for (const s of sg){
+    const grp = new THREE.Group(); grp.userData.n = s.n; grp.userData.mid = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+    grp.position.set(s.a[0], 0, s.a[1]); grp.rotation.y = -Math.atan2(s.t[1], s.t[0]);
+    const ops = OPENINGS.filter(o => o.seg === s.i).sort((p, q) => p.a - q.a);
+    let u = -T; const pieces = [];
+    for (const o of ops){ pieces.push([u, o.a, 0, CEIL]); pieces.push([o.a, o.b, 0, o.bot]); pieces.push([o.a, o.b, o.top, CEIL]); u = o.b; }
+    pieces.push([u, s.L + T, 0, CEIL]);
+    for (const [a, b, y1, y2] of pieces) bx(grp, a, y1, -T, b - a, y2 - y1, T, null, 'walls');
+    { let u0 = -T; for (const o of ops.filter(o => o.bot === 0)){ bx(grp, u0, 0, -.01, o.a - u0, 4.5, .6, null, 'walls'); u0 = o.b; } bx(grp, u0, 0, -.01, s.L + T - u0, 4.5, .6, null, 'walls'); }
+    for (const o of ops){ if (!o.win){ continue; }
+      const W = o.b - o.a, H = o.top - o.bot; bx(grp, o.a - .5, o.bot - .75, -T, W + 1, .75, T + 1.25, null, 'counter');
+      const f = 1.75, cz = -T / 2 - .5; bx(grp, o.a, o.bot, cz, f, H, 1.5, STD.frame); bx(grp, o.b - f, o.bot, cz, f, H, 1.5, STD.frame); bx(grp, o.a, o.top - f, cz, W, f, 1.5, STD.frame); bx(grp, o.a, o.bot, cz, W, f, 1.5, STD.frame);
+      const mullions = W > 50 ? 2 : 1; for (let k = 1; k <= mullions; k++) bx(grp, o.a + W * k / (mullions + 1) - .6, o.bot, cz, 1.2, H, 1.5, STD.frame);
+      bx(grp, o.a, o.bot + H * .55, cz, W, 1.2, 1.5, STD.frame);
+      bx(grp, o.a, o.bot, cz + .6, W, H, .2, STD.glass); }
+    root.add(grp); wallGroups.push(grp);
+  }
+  for (const [x, z, w, d] of BLOCKS) bx(root, x, 0, z, w, CEIL, d, null, 'walls');
+  const shape = new THREE.Shape(OUTLINE.map(([x, z]) => new THREE.Vector2(x, z)));
+  const cg = new THREE.ShapeGeometry(shape); cg.rotateX(Math.PI / 2);
+  const fg = new THREE.ShapeGeometry(new THREE.Shape(OUTLINE.map(([x, z]) => new THREE.Vector2(x, -z)))); fg.rotateX(-Math.PI / 2);
+  for (const g of [fg, cg]){ const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), p.getZ(i)); }
+  const lg = new THREE.PlaneGeometry(160, 110); lg.rotateX(-Math.PI / 2); lg.translate(72, 0, 126 + 55); { const p = lg.attributes.position, uv = lg.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i), p.getZ(i)); }
+  const lr = new THREE.Mesh(lg, mat('floor')); lr.userData.slot = 'floor'; lr.receiveShadow = true; root.add(lr);
+  const floor = new THREE.Mesh(fg, mat('floor')); floor.userData.slot = 'floor'; floor.receiveShadow = true; root.add(floor);
+  ceilingMesh = new THREE.Mesh(cg, mat('walls')); ceilingMesh.userData.slot = 'walls'; ceilingMesh.position.y = CEIL; root.add(ceilingMesh);
+  const lights = [[100,35],[150,35],[205,30],[200,70],[115,76],[150,76],[30,60],[200,120],[215,160],[160,150]];
+  for (const [x, z] of lights){ const d = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, .2, 24), STD.down); d.position.set(x, CEIL - .1, z); root.add(d); }
+  const pend = new THREE.Group(); cyl(pend, .1, 30, 0, 81, 0, STD.dark); const sh = new THREE.Mesh(new THREE.CylinderGeometry(7, 8, 7, 40, 1, true), STD.shade); sh.position.y = 63; pend.add(sh); const bl = new THREE.Mesh(new THREE.SphereGeometry(1.4, 16, 12), STD.bulb); bl.position.y = 62; pend.add(bl); pend.position.set(30, 0, 63); root.add(pend);
+  const brick = toTex(brickCanvas(), true); brick.repeat.set(3, 2);
+  const bm = new THREE.MeshStandardMaterial({map: brick, emissiveMap: brick, emissive: '#ffffff', emissiveIntensity: .55, roughness: 1});
+  const wb = new THREE.Mesh(new THREE.PlaneGeometry(320, 200), bm); wb.position.set(-90, 60, 62); wb.rotation.y = Math.PI / 2; wb.userData.backdrop = 1; root.add(wb);
+  const nb = new THREE.Mesh(new THREE.PlaneGeometry(200, 160), bm.clone()); nb.material.map = nb.material.emissiveMap = brick.clone(); nb.material.map.repeat.set(2, 1.6); nb.position.set(202, 60, -90); nb.userData.backdrop = 1; root.add(nb); backdrops.push(wb, nb);
+}
+
+/* ---------- scene ---------- */
+const stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfd6dc');
+const pmrem = new THREE.PMREMGenerator(renderer); const envRT = pmrem.fromScene(new RoomEnvironment(), .04); scene.environment = envRT.texture; scene.environmentIntensity = .55;
+RectAreaLightUniformsLib.init();
+const persp = new THREE.PerspectiveCamera(58, 1, .05, 100);
+const ortho = new THREE.OrthographicCamera(-4, 4, 3, -3, .1, 100);
+let camera = persp;
+const controls = new OrbitControls(persp, renderer.domElement); controls.enableDamping = true; controls.dampingFactor = .12;
+const oc = new OrbitControls(ortho, renderer.domElement); oc.enableRotate = false; oc.enabled = false; oc.screenSpacePanning = true;
+const root = new THREE.Group(); root.scale.setScalar(M); scene.add(root);
+const shellG = new THREE.Group(), itemsG = new THREE.Group(), derivedG = new THREE.Group(); root.add(shellG, itemsG, derivedG);
+const sun = new THREE.DirectionalLight('#ffe7cc', 2.6); sun.position.set(-5.5, 4.2, 1.2); sun.target.position.set(1.5, 0, 1.9);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -6, right: 6, top: 6, bottom: -6, near: .5, far: 20}); sun.shadow.bias = -.0004; sun.shadow.normalBias = .02; sun.shadow.radius = 4;
+scene.add(sun, sun.target);
+const winW = new THREE.RectAreaLight('#e3ecff', 7, 79 * M, 55 * M); winW.position.set(.04, 60 * M, 62.5 * M); winW.lookAt(2, 60 * M, 62.5 * M); scene.add(winW);
+const winN = new THREE.RectAreaLight('#e3ecff', 7, 30 * M, 42 * M); winN.position.set(202 * M, 63 * M, .04); winN.lookAt(202 * M, 63 * M, 2); scene.add(winN);
+const spots = [];
+for (const [x, z] of [[100,35],[150,35],[205,30],[200,70],[115,76],[150,76],[200,120],[215,160],[160,150]]){
+  const sp = new THREE.SpotLight('#fff0dc', 9, 0, .75, .9, 2); sp.position.set(x * M, (CEIL - .5) * M, z * M); sp.target.position.set(x * M, 0, z * M); scene.add(sp, sp.target); spots.push(sp); }
+const pendL = new THREE.PointLight('#ffd9a8', 1.6, 0, 2); pendL.position.set(30 * M, 61 * M, 63 * M); scene.add(pendL);
+scene.add(new THREE.HemisphereLight('#f4f1ea', '#8a7a66', .25));
+
+function rebuildItems(){
+  itemsG.clear(); derivedG.clear();
+  for (const it of S.items) itemsG.add(place(it, buildItem(it)));
+  buildDerived(derivedG);
+  if (selId) showSel(selId);
+}
+function rebuildOne(id){
+  const it = S.items.find(i => i.id === id); const old = itemsG.children.find(c => c.userData.itemId === id);
+  if (old) itemsG.remove(old); if (it) itemsG.add(place(it, buildItem(it)));
+  derivedG.clear(); buildDerived(derivedG); if (selId) showSel(selId);
+}
+
+/* ---------- views ---------- */
+const VIEWS = { // [camera inches], [target inches]
+  overview: [[300, 230, 260], [140, 20, 90]], entry: [[205, 60, 186], [140, 40, 30]], island: [[62, 60, 118], [232, 42, 52]],
+  window: [[34, 54, 70], [200, 40, 40]], sink: [[150, 60, 105], [200, 45, 0]], pantry: [[190, 62, 112], [250, 40, 175]]};
+let viewName = 'overview';
+function setView(v){
+  viewName = v; stopPT();
+  if (v === 'plan'){ camera = ortho; controls.enabled = false; oc.enabled = true; const cx = 138 * M, cz = 94.5 * M; ortho.position.set(cx, 8, cz); ortho.up.set(0, 0, -1); oc.target.set(cx, 0, cz); ortho.lookAt(cx, 0, cz); oc.update(); resize(); }
+  else { camera = persp; controls.enabled = true; oc.enabled = false; const [p, t] = VIEWS[v]; persp.position.set(p[0] * M, p[1] * M, p[2] * M); controls.target.set(t[0] * M, t[1] * M, t[2] * M); controls.update(); }
+  $('#view').value = v; dirtyFrame();
+}
+
+/* ---------- render loop ---------- */
+let needs = true; const dirtyFrame = () => { needs = true; };
+controls.addEventListener('change', () => { dirtyFrame(); if (pt.on) stopPT(); }); oc.addEventListener('change', () => { dirtyFrame(); if (pt.on) stopPT(); });
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); persp.aspect = w / h; persp.updateProjectionMatrix();
+  const span = 7.6, a = w / h; if (a > span / 5.2){ ortho.top = 2.6; ortho.bottom = -2.6; ortho.left = -2.6 * a; ortho.right = 2.6 * a; } else { ortho.left = -span / 2; ortho.right = span / 2; ortho.top = span / 2 / a; ortho.bottom = -span / 2 / a; }
+  ortho.updateProjectionMatrix(); if (pt.tracer) pt.tracer.updateCamera(); dirtyFrame();
+}
+new ResizeObserver(resize).observe(stage);
+const tmpV = new THREE.Vector3();
+function updateVisibility(){
+  const cp = camera.position; const plan = camera === ortho;
+  ceilingMesh.visible = !plan && cp.y < CEIL * M;
+  const inside = cp.x / M > -2 && cp.x / M < 280 && cp.z / M > -2 && cp.z / M < 192 && cp.y / M < CEIL; for (const b of backdrops) b.visible = inside && !plan;
+  for (const g of wallGroups){ const [mx, mz] = g.userData.mid, [nx, nz] = g.userData.n; const d = (cp.x / M - mx) * nx + (cp.z / M - mz) * nz; g.visible = plan ? true : d < 6; }
+}
+function loop(){
+  requestAnimationFrame(loop);
+  if (camera === persp) controls.update(); else oc.update();
+  if (pt.on && pt.tracer){ pt.tracer.renderSample(); const n = Math.floor(pt.tracer.samples); if (n !== pt.last){ pt.last = n; status(`Photoreal render: ${n} samples${n >= pt.max ? ' (done)' : ''}. Move the camera to exit.`); } if (pt.tracer.samples >= pt.max) pt.on = false; return; }
+  if (!needs) return; needs = false; updateVisibility(); renderer.render(scene, camera); placeTag();
+}
+
+/* ---------- photoreal (path tracing) ---------- */
+const pt = {on: false, tracer: null, max: 600, last: -1};
+async function startPT(){
+  if (camera === ortho){ status('Switch to a 3D view to render.'); return; }
+  status('Loading the path tracer…');
+  try {
+    if (!pt.mod) pt.mod = await import('three-gpu-pathtracer');
+    const {WebGLPathTracer, GradientEquirectTexture} = pt.mod;
+    if (!pt.tracer){ pt.tracer = new WebGLPathTracer(renderer); pt.tracer.tiles.set(2, 2); pt.tracer.filterGlossyFactor = .5; pt.tracer.renderScale = Math.min(1, 1.5 / renderer.getPixelRatio()); pt.tracer.minSamples = 1;
+      pt.grad = new GradientEquirectTexture(); pt.grad.topColor.set('#dfe9f7'); pt.grad.bottomColor.set('#b9b2a6'); pt.grad.update(); }
+    updateVisibility();
+    pt.savedEnv = scene.environment; scene.environment = pt.grad; scene.environmentIntensity = 1.2;
+    for (const s of spots) s.radius = .04;
+    pt.tracer.setScene(scene, camera); pt.on = true; pt.last = -1; $('#render').textContent = 'Stop render'; status('Photoreal render running…');
+  } catch (e){ console.error(e); status('Photoreal render is not available in this browser. The live view still works.'); stopPT(); }
+}
+function stopPT(){
+  if (pt.savedEnv){ scene.environment = pt.savedEnv; scene.environmentIntensity = .55; pt.savedEnv = null; }
+  pt.on = false; $('#render').textContent = 'Photoreal render'; dirtyFrame();
+}
+$('#render').onclick = () => { if (pt.on){ stopPT(); status('Render stopped.'); } else startPT(); };
+
+/* ---------- selection, drag ---------- */
+let selId = null, moveMode = false; const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xe0553a); selBox.visible = false; scene.add(selBox);
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function hitAt(ev){
+  const r = renderer.domElement.getBoundingClientRect(); ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObjects([itemsG, derivedG, shellG], true).filter(h => h.object.visible && visibleUp(h.object));
+  return hits[0];
+}
+const visibleUp = o => { while (o){ if (!o.visible) return false; o = o.parent; } return true; };
+function showSel(id){
+  const g = itemsG.children.find(c => c.userData.itemId === id); if (!g){ selBox.visible = false; return; }
+  selBox.box.setFromObject(g); selBox.visible = true; dirtyFrame();
+}
+function placeTag(){
+  const tag = $('#tag'); const it = selId && S.items.find(i => i.id === selId); if (!it || !selBox.visible){ tag.style.display = 'none'; return; }
+  const c = selBox.box.getCenter(tmpV); c.y = selBox.box.max.y; c.project(camera); const r = renderer.domElement;
+  tag.style.left = ((c.x + 1) / 2 * r.clientWidth) + 'px'; tag.style.top = ((1 - c.y) / 2 * r.clientHeight) + 'px'; tag.style.display = c.z < 1 ? 'block' : 'none';
+  tag.textContent = `${it.label} · ${it.w}"W × ${it.d}"D × ${it.h}"H · x ${it.x}" z ${it.z}"`;
+}
+function select(id, slot){
+  selId = id; showSel(id); renderItemForm();
+  if (slot) openSlot(slot);
+  dirtyFrame();
+}
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', ev => {
+  if (ev.button !== 0) return;
+  const h = hitAt(ev); drag = {sx: ev.clientX, sy: ev.clientY, h, moved: false};
+  const id = h && h.object.userData.itemId;
+  if (moveMode && id){
+    const it = S.items.find(i => i.id === id); controls.enabled = false; oc.enabled = false;
+    const planeY = h.point.y; drag.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY); drag.it = it; drag.start = {x: it.x, z: it.z};
+    const p = new THREE.Vector3(); ray.ray.intersectPlane(drag.plane, p); drag.off = {x: it.x - p.x / M, z: it.z - p.z / M}; select(id);
+    stopPT();
+  }
+}, {capture: true});
+const snap = v => Math.round(v * 2) / 2;
+renderer.domElement.addEventListener('pointermove', ev => {
+  if (!drag) return; if (Math.hypot(ev.clientX - drag.sx, ev.clientY - drag.sy) > 4) drag.moved = true;
+  if (!drag.it || !drag.moved) return;
+  const r = renderer.domElement.getBoundingClientRect(); ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -(ev.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, camera);
+  const p = new THREE.Vector3(); if (!ray.ray.intersectPlane(drag.plane, p)) return;
+  const it = drag.it; let nx = snap(p.x / M + drag.off.x), nz = snap(p.z / M + drag.off.z); const {sx, sz} = fp(it);
+  const xs = [0, 244.5, 272.5, 276, 144], zs = [0, 126, 189, 90];
+  for (const o of S.items){ if (o === it) continue; const q = rectOf(o); xs.push(q.x1, q.x2); zs.push(q.z1, q.z2); }
+  const mag = (v, size, list) => { for (const c of list){ if (Math.abs(v - c) < 1.5) return c; if (Math.abs(v + size - c) < 1.5) return c - size; } return v; };
+  it.x = mag(nx, sx, xs); it.z = mag(nz, sz, zs); rebuildOne(it.id); renderItemForm(true);
+});
+window.addEventListener('pointerup', ev => {
+  if (!drag) return; const d = drag; drag = null; controls.enabled = camera === persp; oc.enabled = camera === ortho;
+  if (d.it){ if (d.moved && (d.it.x !== d.start.x || d.it.z !== d.start.z)) commit(`Moved ${d.it.label}`); return; }
+  if (d.moved) return;
+  if (!d.h){ selId = null; selBox.visible = false; renderItemForm(); dirtyFrame(); return; }
+  const o = d.h.object, slot = o.userData.slot; select(o.userData.itemId || null, slot);
+  if (slot) status(`${SLOTS[slot] ? SLOTS[slot].name : slot}: change it in the Finishes panel.`);
+});
+
+/* ---------- history + persistence ---------- */
+const hist = [JSON.stringify(S)]; let hi = 0, saveT = null, online = true;
+const API = {
+  async get(){ const r = await fetch('/api/kitchen', {cache: 'no-store'}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; },
+  async post(b){ const r = await fetch('/api/kitchen', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(b)}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }};
+async function shrink(file, max = 2048){
+  const bmp = await createImageBitmap(file); const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(res => c.toBlob(res, 'image/jpeg', .88));
+}
+const blobToDataUrl = b => new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); });
+function commit(msg, slots){
+  if (pt.on) stopPT();
+  hist.length = hi + 1; hist.push(JSON.stringify(S)); if (hist.length > 60) hist.shift(); hi = hist.length - 1;
+  if (msg) status(msg); queueSave();
+}
+function migrate(st){
+  if (!st.v || st.v < 3){ const drop = new Set(['i1','i2','i3','i4','i5','i6','s1','s2','s3','p1','p2','p3']); const fresh = defaultItems();
+    st.items = st.items.filter(i => !drop.has(i.id)); for (const it of fresh) if (!st.items.some(i => i.id === it.id)) st.items.push(it); st.v = 3; }
+  return st;
+}
+function restore(json){ S = migrate(JSON.parse(json)); for (const k in MATS){ MATS[k].dispose(); delete MATS[k]; } rebuildAll(); if (!S.items.some(i => i.id === selId)) selId = null; renderPanels(); }
+$('#undo').onclick = () => { if (hi > 0){ hi--; restore(hist[hi]); queueSave(); status('Undone.'); } };
+$('#redo').onclick = () => { if (hi < hist.length - 1){ hi++; restore(hist[hi]); queueSave(); status('Redone.'); } };
+window.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){ e.preventDefault(); (e.shiftKey ? $('#redo') : $('#undo')).click(); } });
+function queueSave(){ clearTimeout(saveT); saveT = setTimeout(saveNow, 1200); }
+async function saveNow(){ try { await API.post({op: 'save', state: JSON.stringify(S)}); $('#savestate').textContent = 'Saved ' + new Date().toLocaleTimeString(); } catch (e){ $('#savestate').textContent = 'Save failed: ' + e.message; status('Couldn\'t save: ' + e.message); } }
+
+/* ---------- panels ---------- */
+function seg(el, opts, cur, fn){ el.innerHTML = opts.map(([v, l]) => `<button data-v="${v}" class="${v === cur ? 'on' : ''}">${esc(l)}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (b) fn(b.dataset.v); }; }
+function renderOptions(){
+  seg($('#o-style'), STYLES, S.style, v => { S.style = v; rebuildItems(); renderOptions(); commit('Door style: ' + v); });
+  seg($('#o-hw'), HWS, S.hw, v => { S.hw = v; rebuildItems(); renderOptions(); commit('Hardware updated.'); });
+  seg($('#o-splash'), SPLASH, S.splash, v => { S.splash = v; rebuildItems(); renderOptions(); commit('Backsplash height updated.'); });
+  const fl = FLOORS.map(([v, l]) => [v, l]); const cur = [S.floorDir, 'w' + S.plankW];
+  $('#o-floor').innerHTML = fl.map(([v, l]) => `<button data-v="${v}" class="${cur.includes(v) ? 'on' : ''}">${esc(l)}</button>`).join('');
+  $('#o-floor').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v; if (v[0] === 'w') S.plankW = +v.slice(1); else S.floorDir = v; refreshMats(['floor']); renderOptions(); renderSlots(); commit('Floor updated.'); };
+}
+let openSlotId = null;
+function swatchStyle(slot){
+  let f = S.fin[slot], p = presetOf(slot, f.preset);
+  if (f.photo && f.photo.url) return `background-image:url('${esc(f.photo.url)}')`;
+  if (p.kind === 'match'){ f = S.fin.counter; }
+  const m = mat(slot); if (m.map && m.map.image && m.map.image.toDataURL){ try { let u = swCache.get(m.map.image); if (!u){ const c = document.createElement('canvas'); c.width = c.height = 96; c.getContext('2d').drawImage(m.map.image, 0, 0, m.map.image.width / 3, m.map.image.height / 3, 0, 0, 96, 96); u = c.toDataURL('image/jpeg', .7); swCache.set(m.map.image, u); } return `background-image:url(${u})`; } catch (e){} }
+  return `background:${esc(f.color)}`;
+}
+const swCache = new WeakMap();
+function renderSlots(){
+  $('#slots').innerHTML = Object.keys(SLOTS).map(k => {
+    const f = S.fin[k], p = presetOf(k, f.preset), sel = selId && S.items.find(i => i.id === selId);
+    const textured = (f.photo && f.photo.url) || ['stone','tile','wood','plank'].includes(p.kind);
+    return `<div class="slot ${openSlotId === k ? 'open' : ''} ${sel && sel.slot === k ? 'sel' : ''}" data-k="${k}">
+      <button data-act="toggle"><span class="sw" style="${swatchStyle(k)}"></span><span style="flex:1;min-width:0"><b>${esc(SLOTS[k].name)}</b><span>${esc(f.preset)}${f.photo ? ' · your photo' : ''}${f.link ? ' · linked' : ''}</span></span></button>
+      <div class="ed">
+        <div class="row"><span>Material</span><select data-f="preset">${SLOTS[k].list.map(q => `<option ${q.name === f.preset ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select></div>
+        ${p.kind === 'match' ? '' : `<div class="row"><span>Color</span><div style="display:flex;gap:6px;align-items:center"><input type="color" data-f="color" value="${esc(f.color)}">${p.color2 || f.color2 ? `<input type="color" data-f="color2" value="${esc(f.color2 || p.color2)}" title="Vein or grain color">` : ''}<span class="note" style="margin:0">${esc(f.color)}</span></div></div>
+        <div class="row"><span>Sheen</span><input type="range" min="0.02" max="1" step="0.01" data-f="rough" value="${f.rough}" title="Left is glossy, right is matte"></div>
+        ${textured ? `<div class="row"><span>Pattern size</span><input type="range" min="2" max="120" step="1" data-f="scale" value="${f.scale || (p.kind === 'stone' ? 66 : 24)}" title="Inches per repeat"></div>` : ''}`}
+        <div class="row"><span>Product link</span><input type="url" data-f="link" placeholder="https://…" value="${esc(f.link)}"></div>
+        ${f.link && /^https:\/\//.test(f.link) ? `<a class="lnk" href="${esc(f.link)}" target="_blank" rel="noopener">${esc(f.link)}</a><div><button class="mini" data-act="linkphoto">Use photo from link</button></div>` : ''}
+        <div class="row"><span>Note</span><input type="text" data-f="note" value="${esc(f.note)}" placeholder="Supplier, SKU, finish…"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><label class="mini" style="display:inline-grid;place-items:center">Use a sample photo<input type="file" accept="image/*" data-f="photo" hidden></label>${f.photo ? '<button class="mini" data-act="nophoto">Remove photo</button>' : ''}</div>
+      </div></div>`; }).join('');
+}
+function openSlot(k){ openSlotId = k; tab('fin'); renderSlots(); const el = document.querySelector(`.slot[data-k="${k}"]`); if (el) el.scrollIntoView({block: 'nearest'}); }
+$('#slots').addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const k = b.closest('.slot').dataset.k;
+  if (b.dataset.act === 'toggle'){ openSlotId = openSlotId === k ? null : k; renderSlots(); }
+  if (b.dataset.act === 'linkphoto'){ linkPhoto(k); return; }
+  if (b.dataset.act === 'nophoto'){ S.fin[k].photo = null; refreshMats([k]); renderSlots(); commit('Photo removed.'); } });
+$('#slots').addEventListener('input', e => { const f = e.target.dataset.f, k = e.target.closest('.slot')?.dataset.k; if (!k || !['color','color2','rough','scale'].includes(f)) return;
+  S.fin[k][f] = f === 'rough' || f === 'scale' ? +e.target.value : e.target.value; refreshMats([k]); dirtyFrame(); });
+$('#slots').addEventListener('change', async e => { const f = e.target.dataset.f, k = e.target.closest('.slot')?.dataset.k; if (!k) return;
+  if (f === 'preset'){ const p = presetOf(k, e.target.value); const keep = S.fin[k]; S.fin[k] = {...slotFromPreset(k, p), link: keep.link, note: keep.note}; refreshMats([k]); renderSlots(); commit(`${SLOTS[k].name}: ${p.name}`); }
+  else if (f === 'link' || f === 'note'){ S.fin[k][f] = e.target.value.trim(); renderSlots(); commit(); }
+  else if (f === 'photo' && e.target.files[0]){ await usePhoto(k, e.target.files[0]); }
+  else if (['color','color2','rough','scale'].includes(f)){ renderSlots(); commit(`${SLOTS[k].name} updated.`); } });
+async function linkPhoto(k){
+  const f = S.fin[k]; status('Reading the product page…');
+  try { const r = await fetch('/api/meta?url=' + encodeURIComponent(f.link)); const j = await r.json();
+    if (!j.ok || !j.image){ status('That page didn\'t share a product photo. Upload a screenshot of the sample instead.'); return; }
+    f.photo = {url: '/api/img?u=' + encodeURIComponent(j.image), id: null, from: j.image}; f.scale = f.scale || (k === 'floor' ? 48 : 24);
+    if (j.title && !f.note) f.note = String(j.title).slice(0, 120);
+    refreshMats([k]); renderSlots(); commit(`${SLOTS[k].name}: photo from ${new URL(f.link).hostname}. Adjust Pattern size if it tiles oddly.`);
+  } catch (e){ status('Couldn\'t read that link.'); }
+}
+async function usePhoto(k, file, scale){
+  status('Adding your sample photo…'); let url, id = null;
+  try { const small = await shrink(file); const r = await fetch('/api/upload', {method: 'POST', headers: {'x-file-type': 'image/jpeg', 'x-file-name': encodeURIComponent(file.name || 'sample.jpg')}, body: small});
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); id = j.path; url = '/api/file?p=' + encodeURIComponent(j.path);
+  } catch (e){ status('Upload failed: ' + e.message); }
+  if (!url){ url = URL.createObjectURL(file); }
+  const f = S.fin[k]; f.photo = {url, id}; f.scale = scale || f.scale || (k === 'floor' ? 48 : 24); refreshMats([k]); renderSlots(); commit(`${SLOTS[k].name}: your photo applied${id ? '' : ' (this session only)'}.`);
+}
+$('#copyspec').onclick = async () => {
+  const lines = Object.keys(SLOTS).map(k => { const f = S.fin[k]; return `${SLOTS[k].name}: ${f.preset}${presetOf(k, f.preset).kind === 'match' ? '' : ' (' + f.color + ')'}${f.note ? ' | ' + f.note : ''}${f.link ? ' | ' + f.link : ''}`; });
+  lines.push(`Door style: ${STYLES.find(s => s[0] === S.style)[1]}`, `Hardware: ${HWS.find(s => s[0] === S.hw)[1]}`, `Backsplash: ${SPLASH.find(s => s[0] === S.splash)[1]}`, `Floor: ${S.plankW}" planks, ${S.floorDir === 'x' ? 'running E–W' : 'running N–S'}`);
+  try { await navigator.clipboard.writeText(lines.join('\n')); status('Finish schedule copied.'); } catch (e){ status('Copy was blocked by the browser.'); }
+};
+const ADD = [['base','Base cabinet'],['wall','Upper cabinet'],['tall','Tall cabinet'],['shelf','Floating shelf'],['stool','Stool']];
+seg($('#adders'), ADD, '', t => {
+  const id = t[0] + Date.now().toString(36); const d = {base: [24, 24, BASE_H, 'door', 0], wall: [24, 15, 40, 'door', 54.5], tall: [24, 24, 94.5, 'tall2', 0], shelf: [36, 10, 1.75, '', 60], stool: [16, 16, 26, '', 0]}[t];
+  const it = IT(id, t, ADD.find(a => a[0] === t)[1], 120, 100, d[0], d[1], d[2], 'S', t === 'stool' ? 'oak' : t === 'shelf' ? 'oak' : 'perimeter', d[3], '', 'added', {y: d[4]});
+  S.items.push(it); rebuildItems(); select(id); commit('Added. Turn on Move items to drag it into place.');
+});
+function renderItemForm(live){
+  const it = selId && S.items.find(i => i.id === selId); $('#noitem').style.display = it ? 'none' : 'block';
+  if (!it){ $('#itemform').innerHTML = ''; return; }
+  if (live && document.activeElement && $('#itemform').contains(document.activeElement)) return;
+  const srcTxt = {markup: 'From your 12/11 markup', v20: 'From your v20 sheet', REV2: 'From IKD REV2', assumed: 'Assumed, not dimensioned', added: 'Added here'}[it.src] || it.src;
+  const fronts = ['door','door2','drawers3','drawers2','sink','panel','glass','tall2','oven','micro','wine','fridge','trash','panels','filler'];
+  $('#itemform').innerHTML = `<h3 style="margin-top:4px">${esc(it.label)}</h3><p><span class="badge ${it.src === 'assumed' ? 'as' : ''}">${esc(srcTxt)}</span></p>
+   <div class="grid2">${['w','d','h','x','z','y'].map(k => `<div class="row" style="grid-template-columns:44px 1fr"><span>${{w:'Width',d:'Depth',h:'Height',x:'x',z:'z',y:'Raise'}[k]}</span><input type="number" step="0.5" data-k="${k}" value="${it[k] || 0}"></div>`).join('')}</div>
+   <p class="note">Inches. x runs east from the west (window) wall, z runs south from the north wall.</p>
+   <div class="row"><span>Faces</span><select data-k="face">${['S','N','E','W'].map(f => `<option ${f === it.face ? 'selected' : ''} value="${f}">${{S:'South',N:'North',E:'East',W:'West'}[f]}</option>`).join('')}</select></div>
+   <div class="row"><span>Finish</span><select data-k="slot">${Object.keys(SLOTS).map(k => `<option value="${k}" ${k === it.slot ? 'selected' : ''}>${esc(SLOTS[k].name)}</option>`).join('')}</select></div>
+   ${['base','wall','tall','fridge','panel'].includes(it.type) ? `<div class="row"><span>Fronts</span><select data-k="fronts">${fronts.map(f => `<option ${f === it.fronts ? 'selected' : ''}>${f}</option>`).join('')}</select></div>` : ''}
+   <p style="display:flex;gap:6px;flex-wrap:wrap"><button class="mini" data-a="rot">Rotate 90°</button><button class="mini" data-a="dup">Duplicate</button><button class="mini" data-a="del">Delete</button><button class="mini" data-a="fin">Edit its finish</button></p>`;
+}
+$('#itemform').addEventListener('change', e => { const it = S.items.find(i => i.id === selId), k = e.target.dataset.k; if (!it || !k) return;
+  it[k] = ['w','d','h','x','z','y'].includes(k) ? +e.target.value : e.target.value; rebuildItems(); commit(`${it.label} updated.`); });
+$('#itemform').addEventListener('click', e => { const a = e.target.dataset.a, it = S.items.find(i => i.id === selId); if (!a || !it) return;
+  if (a === 'rot'){ const {sx, sz} = fp(it); const cx = it.x + sx / 2, cz = it.z + sz / 2; it.face = {S: 'W', W: 'N', N: 'E', E: 'S'}[it.face]; const n = fp(it); it.x = snap(cx - n.sx / 2); it.z = snap(cz - n.sz / 2); }
+  if (a === 'dup'){ const c = {...it, id: it.id + 'c' + Date.now().toString(36).slice(-3), x: it.x + 6, z: it.z + 6, src: 'added'}; S.items.push(c); selId = c.id; }
+  if (a === 'del'){ S.items = S.items.filter(i => i !== it); selId = null; }
+  if (a === 'fin'){ openSlot(it.slot); return; }
+  rebuildItems(); renderItemForm(); commit('Updated.'); });
+function tab(n){ for (const t of ['fin','item','chat','sch']){ $('#t-' + t).setAttribute('aria-selected', t === n); $('#p-' + t).classList.toggle('show', t === n); } }
+for (const t of ['fin','item','chat','sch']) $('#t-' + t).onclick = () => { tab(t); if (t === 'sch') listSchemes(); };
+$('#view').onchange = e => setView(e.target.value);
+$('#move').onclick = () => { moveMode = !moveMode; $('#move').classList.toggle('on', moveMode); $('#move').setAttribute('aria-pressed', moveMode); status(moveMode ? 'Move items is on: drag a cabinet or furniture piece. Edges snap to walls and neighbors.' : 'Move items is off.'); if (moveMode) tab('item'); };
+$('#shot').onclick = () => {
+  renderer.domElement.toBlob(async blob => {
+    if (!blob) return; const name = `1065-park-kitchen-${viewName}.png`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); status('Image saved.');
+  }, 'image/png');
+};
+function renderPanels(){ renderOptions(); renderSlots(); renderItemForm(); }
+
+/* ---------- schemes ---------- */
+async function listSchemes(){
+  const el = $('#schlist');
+  try { const d = await API.get(); const list = (d.schemes || []).slice().sort((p, q) => q.at - p.at);
+    el.innerHTML = list.length ? list.map(x => `<div class="slot" style="padding:8px;display:flex;gap:8px;align-items:center"><span style="flex:1"><b>${esc(x.name)}</b><span class="note">${esc(new Date(x.at).toLocaleString())}</span></span><button class="mini" data-load="${esc(x.id)}">Load</button><button class="mini" data-delsch="${esc(x.id)}">Delete</button></div>`).join('') : '<p class="note">No saved schemes yet.</p>';
+    el.onclick = async e => { const l = e.target.dataset.load, x = e.target.dataset.delsch;
+      if (l){ const sc = list.find(q => q.id === l); restore(sc.state); commit('Loaded scheme: ' + sc.name); }
+      if (x){ try { await API.post({op: 'delScheme', id: x}); } catch (err){ status('Couldn\'t delete: ' + err.message); } listSchemes(); } };
+  } catch (e){ el.innerHTML = '<p class="note">Couldn\'t load schemes.</p>'; }
+}
+$('#schsave').onclick = async () => { const name = $('#schname').value.trim() || 'Scheme ' + new Date().toLocaleDateString();
+  try { await API.post({op: 'addScheme', name, state: JSON.stringify(S)}); $('#schname').value = ''; listSchemes(); status('Saved scheme: ' + name); } catch (e){ status('Could not save the scheme: ' + e.message); } };
+$('#reset').onclick = () => { const keep = S; S = defaultState(); restore(JSON.stringify(S)); commit('Reset to the drawings. Undo brings back your changes.'); };
+
+/* ---------- chat ---------- */
+const convo = []; let pendingImg = null;
+function addMsg(cls, text){ const d = document.createElement('div'); d.className = 'm ' + cls; d.textContent = text; $('#log').append(d); $('#log').scrollTop = 1e9; return d; }
+$('#chatimg').onchange = e => { pendingImg = e.target.files[0] || null; $('#attachname').textContent = pendingImg ? 'Attached: ' + pendingImg.name : ''; };
+let lastChatImg = null;
+const SYS = () => `You edit a 3D kitchen model for 1065 Park Ave apt 13AB through tools. Units are inches. x runs east from the west (window) wall, z runs south from the north wall; origin is the NW interior corner. Ceiling 96". Main kitchen x 0–244.5, z 0–126; pantry wing x 144–276, z 90–189. South wall of the main room is open to the living room from x 48 to 144. The island runs north–south (x 116–169, z 60–126), appliances on its north end, and butts the fridge at z 126. Items have x,z = min corner of footprint, w = width along the front, d = depth, h = height, y = raise above floor, face = direction the front faces (S,N,E,W).
+Finish slots: ${Object.keys(SLOTS).map(k => `${k} (${SLOTS[k].name}; presets: ${SLOTS[k].list.map(p => p.name).join(', ')})`).join('; ')}.
+Door styles: ${STYLES.map(s => s[0]).join(', ')}. Hardware: ${HWS.map(s => s[0]).join(', ')}. Backsplash: 4in, mid, full. Floor direction x or z; plank width 5, 7, 9.
+For a color not in presets, pick the nearest preset of the right kind and set color (and color2 for vein/grain) as hex. Don't claim a paint code's exact color unless the user gave it. If the user attached a photo and wants it on a surface, call use_attached_photo. Call get_model first when you need item ids or positions. Keep replies to one or two plain sentences saying what changed.`;
+const TOOLS = [
+  {name:'get_model', description:'Current finishes, options and items list.', inputSchema:{type:'object', properties:{}}, execute: () => ({fin: S.fin, style: S.style, hw: S.hw, splash: S.splash, floorDir: S.floorDir, plankW: S.plankW, items: S.items.map(({id,label,type,x,z,w,d,h,y,face,slot,fronts}) => ({id,label,type,x,z,w,d,h,y,face,slot,fronts}))})},
+  {name:'set_finish', description:'Change a finish slot.', inputSchema:{type:'object', properties:{slot:{type:'string'}, preset:{type:'string'}, color:{type:'string'}, color2:{type:'string'}, roughness:{type:'number'}, scale_in:{type:'number'}, link:{type:'string'}, note:{type:'string'}}, required:['slot']},
+   execute: a => { const k = a.slot; if (!SLOTS[k]) throw new Error('unknown slot'); if (a.preset){ const p = SLOTS[k].list.find(q => q.name.toLowerCase() === a.preset.toLowerCase()); if (!p) throw new Error('unknown preset'); S.fin[k] = {...slotFromPreset(k, p), link: S.fin[k].link, note: S.fin[k].note}; }
+     const f = S.fin[k]; if (a.color) f.color = a.color; if (a.color2) f.color2 = a.color2; if (a.roughness != null) f.rough = Math.max(.02, Math.min(1, a.roughness)); if (a.scale_in) f.scale = a.scale_in; if (a.link != null) f.link = a.link; if (a.note != null) f.note = a.note; refreshMats([k]); return {ok: true}; }},
+  {name:'set_options', description:'Door style, hardware, backsplash height, floor direction/plank width.', inputSchema:{type:'object', properties:{door_style:{type:'string'}, hardware:{type:'string'}, backsplash:{type:'string'}, floor_dir:{type:'string'}, plank_w:{type:'number'}}},
+   execute: a => { if (a.door_style) S.style = a.door_style; if (a.hardware) S.hw = a.hardware; if (a.backsplash) S.splash = a.backsplash; if (a.floor_dir) S.floorDir = a.floor_dir; if (a.plank_w) S.plankW = a.plank_w; refreshMats(['floor']); rebuildItems(); return {ok: true}; }},
+  {name:'update_item', description:'Move, resize or change an item by id.', inputSchema:{type:'object', properties:{id:{type:'string'}, x:{type:'number'}, z:{type:'number'}, y:{type:'number'}, w:{type:'number'}, d:{type:'number'}, h:{type:'number'}, face:{type:'string'}, slot:{type:'string'}, fronts:{type:'string'}, label:{type:'string'}}, required:['id']},
+   execute: a => { const it = S.items.find(i => i.id === a.id); if (!it) throw new Error('no such id'); for (const k of ['x','z','y','w','d','h','face','slot','fronts','label']) if (a[k] != null) it[k] = a[k]; rebuildItems(); return {ok: true}; }},
+  {name:'add_item', description:'Add an item. type: base, wall, tall, shelf, stool.', inputSchema:{type:'object', properties:{type:{type:'string'}, label:{type:'string'}, x:{type:'number'}, z:{type:'number'}, w:{type:'number'}, d:{type:'number'}, h:{type:'number'}, y:{type:'number'}, face:{type:'string'}, slot:{type:'string'}, fronts:{type:'string'}}, required:['type','x','z','w','d','h']},
+   execute: a => { const id = a.type[0] + Date.now().toString(36); S.items.push(IT(id, a.type, a.label || a.type, a.x, a.z, a.w, a.d, a.h, a.face || 'S', a.slot || 'perimeter', a.fronts || 'door', '', 'added', {y: a.y || 0})); rebuildItems(); return {id}; }},
+  {name:'remove_item', description:'Delete an item by id.', inputSchema:{type:'object', properties:{id:{type:'string'}}, required:['id']}, execute: a => { S.items = S.items.filter(i => i.id !== a.id); rebuildItems(); return {ok: true}; }},
+  {name:'use_attached_photo', description:'Use the photo the user attached as the texture for a slot.', inputSchema:{type:'object', properties:{slot:{type:'string'}, scale_in:{type:'number'}}, required:['slot']},
+   execute: async a => { if (!lastChatImg) throw new Error('no photo attached'); if (!SLOTS[a.slot]) throw new Error('unknown slot'); await usePhoto(a.slot, lastChatImg, a.scale_in); return {ok: true}; }},
+  {name:'set_view', description:'Camera: overview, entry, island, window, sink, pantry, plan.', inputSchema:{type:'object', properties:{view:{type:'string'}}, required:['view']}, execute: a => { setView(a.view); return {ok: true}; }}];
+async function sendChat(){
+  const text = $('#chatin').value.trim(); if (!text && !pendingImg) return;
+  addMsg('u', text + (pendingImg ? `\n[photo: ${pendingImg.name}]` : '')); $('#chatin').value = '';
+  const img = pendingImg; pendingImg = null; $('#attachname').textContent = ''; if (img) lastChatImg = img;
+  const out = addMsg('a', 'Thinking…'); $('#send').disabled = true;
+  try {
+    const image = img ? await blobToDataUrl(await shrink(img, 1400)) : null;
+    const r = await fetch('/api/kitchen-ai', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({text, image, guide: SYS(), model: TOOLS[0].execute(), history: convo.slice(-8)})});
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    const before = JSON.stringify(S), notes = [];
+    for (const op of (j.ops || [])){ const t = TOOLS.find(x => x.name === op.tool); if (!t || t.name === 'get_model') continue; try { await t.execute(op.args || {}); } catch (e){ notes.push(`${op.tool}: ${e.message}`); } }
+    out.textContent = (j.summary || 'Done.') + (notes.length ? '\n(Skipped: ' + notes.join('; ') + ')' : '');
+    convo.push({role: 'user', content: text}, {role: 'assistant', content: j.summary || ''});
+    if (JSON.stringify(S) !== before){ renderPanels(); commit('Updated from chat.'); }
+  } catch (e){ out.textContent = 'That didn\'t work: ' + e.message; }
+  $('#send').disabled = false;
+}
+$('#send').onclick = sendChat;
+$('#chatin').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendChat(); } });
+
+/* ---------- boot ---------- */
+function rebuildAll(){ shellG.clear(); wallGroups.length = 0; backdrops.length = 0; buildShell(shellG); rebuildItems(); dirtyFrame(); }
+rebuildAll(); renderPanels(); setView('overview'); resize(); $('#loading').remove(); loop();
+(async () => {
+  try { const d = await API.get();
+    if (d.current && d.current.state && hi === 0){ restore(d.current.state); hist[0] = JSON.stringify(S); status('Loaded the saved model.'); $('#savestate').textContent = 'Last saved ' + new Date(d.current.at).toLocaleString(); }
+  } catch (e){ $('#savestate').textContent = 'Storage unavailable: ' + e.message; }
+})();
+</script>
+</body>
+</html>
