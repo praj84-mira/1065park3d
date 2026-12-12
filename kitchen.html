@@ -248,7 +248,7 @@ const SLOTS = {
   hardware:{name:'Hardware and faucet', list:METALS, def:'Unlacquered brass', note:'Assumed'},
   upholstery:{name:'Banquette upholstery', list:FABRICS, def:'Oatmeal linen', note:'Assumed'},
   appliance:{name:'Appliances', list:METALS, def:'Stainless', note:''}};
-const STYLES = [['shaker','Shaker 400'],['stepped','Stepped shaker'],['mitered','Mitered, stepped'],['slim','Slim shaker'],['slab','Slab'],['fluted','Fluted'],['bead','Beadboard shaker']];
+const STYLES = [['shaker','Shaker 400'],['stepped','Stepped shaker'],['mitered','Mitered, stepped'],['cherrymiter','Mitered, beaded edge (cherry door)'],['navymiter','Wide mitered, bead lip (navy door)'],['slim','Slim shaker'],['slab','Slab'],['fluted','Fluted'],['bead','Beadboard shaker']];
 const HWS = [['bar','Bar pulls'],['knob','Knobs'],['cup','Cups + knobs'],['none','No pulls']];
 const SPLASH = [['4in','4" ledge'],['mid','To uppers'],['full','Full height']];
 const FLOORS = [['x','Along kitchen (E–W)'],['z','Across (N–S)'],['w5','5" planks'],['w7','7" planks'],['w9','9" planks']];
@@ -556,23 +556,37 @@ function pull(g, cx, cy, z, orient, len, kind){
 }
 const styleOf = slot => (S.fin[slot] && S.fin[slot].style) || S.style;
 function miterFrame(g, x, y, w, h, z, r, slot){
-  const parts = [[[0,0],[w,0],[w-r,r],[r,r]], [[0,h],[r,h-r],[w-r,h-r],[w,h]], [[0,0],[r,r],[r,h-r],[0,h]], [[w,0],[w,h],[w-r,h-r],[w-r,r]]];
+  const q = .07; // hairline gap at the miter joints
+  const parts = [[[q,0],[w-q,0],[w-r-q,r],[r+q,r]], [[q,h],[r+q,h-r],[w-r-q,h-r],[w-q,h]], [[0,0],[r,r],[r,h-r],[0,h]], [[w,0],[w,h],[w-r,h-r],[w-r,r]]];
   parts.forEach((pts, i) => {
-    const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), {depth: .67, bevelEnabled: true, bevelThickness: .04, bevelSize: .05, bevelSegments: 1, curveSegments: 1});
+    const geo = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), {depth: .63, bevelEnabled: true, bevelThickness: .06, bevelSize: .04, bevelSegments: 1, curveSegments: 1});
     const pos = geo.attributes.position, uv = geo.attributes.uv, rail = i < 2;
     for (let k = 0; k < pos.count; k++){ const px = pos.getX(k) + x, py = pos.getY(k) + y; uv.setXY(k, rail ? py : px, rail ? px : py); }
-    const m = new THREE.Mesh(geo, mat(slot)); m.userData.slot = slot; m.position.set(x, y, z + .04); m.castShadow = m.receiveShadow = true; g.add(m);
+    const m = new THREE.Mesh(geo, mat(slot)); m.userData.slot = slot; m.position.set(x, y, z + .06); m.castShadow = m.receiveShadow = true; g.add(m);
   });
+}
+// Mitered door with a beaded outer edge: a thin full-height outer band, a small groove, then a slightly lower mitered frame.
+function beadedMiter(g, x, y, w, h, z, slot, o){
+  const b = o.bead, gap = .14, T = .75;
+  bx(g, x, y, z, b, h, T, null, slot); bx(g, x + w - b, y, z, b, h, T, null, slot); bx(g, x + b, y, z, w - 2 * b, b, T, null, slot); bx(g, x + b, y + h - b, z, w - 2 * b, b, T, null, slot);
+  const ix = x + b + gap, iy = y + b + gap, iw = w - 2 * (b + gap), ih = h - 2 * (b + gap);
+  bx(g, x + b, y + b, z, w - 2 * b, h - 2 * b, .1, STD.toe);
+  miterFrame(g, ix, iy, iw, ih, z - .08, o.r, slot);
+  const s = o.step, px = ix + o.r, py = iy + o.r, pw = iw - 2 * o.r, ph = ih - 2 * o.r;
+  if (s > 0){ bx(g, px, py, z, s, ph, .42, null, slot); bx(g, px + pw - s, py, z, s, ph, .42, null, slot); bx(g, px + s, py, z, pw - 2 * s, s, .42, null, slot); bx(g, px + s, py + ph - s, z, pw - 2 * s, s, .42, null, slot); }
+  bx(g, px + s, py + s, z, pw - 2 * s, ph - 2 * s, .15, null, slot);
 }
 function stepAndPanel(g, x, y, w, h, z, r, slot){
   const s = .55, ix = x + r, iy = y + r, iw = w - 2 * r, ih = h - 2 * r;
-  bx(g, ix, iy, z, s, ih, .5, null, slot); bx(g, ix + iw - s, iy, z, s, ih, .5, null, slot);
-  bx(g, ix + s, iy, z, iw - 2 * s, s, .5, null, slot); bx(g, ix + s, iy + ih - s, z, iw - 2 * s, s, .5, null, slot);
-  bx(g, ix + s, iy + s, z, iw - 2 * s, ih - 2 * s, .3, null, slot);
+  bx(g, ix, iy, z, s, ih, .45, null, slot); bx(g, ix + iw - s, iy, z, s, ih, .45, null, slot);
+  bx(g, ix + s, iy, z, iw - 2 * s, s, .45, null, slot); bx(g, ix + s, iy + ih - s, z, iw - 2 * s, s, .45, null, slot);
+  bx(g, ix + s, iy + s, z, iw - 2 * s, ih - 2 * s, .15, null, slot);
 }
 function styledFront(g, x, y, w, h, z, slot){
   const st = styleOf(slot), T = .75;
   if (st === 'slab' || st === 'fluted' || w < 7 || h < 7){ bx(g, x, y, z, w, h, T, null, slot, st === 'fluted' ? 'flute' : ''); return; }
+  if (st === 'cherrymiter'){ beadedMiter(g, x, y, w, h, z, slot, {bead: .3, r: Math.min(2.3, w / 4.5, h / 4.5), step: .5}); return; }
+  if (st === 'navymiter'){ beadedMiter(g, x, y, w, h, z, slot, {bead: .55, r: Math.min(2.9, w / 4.5, h / 4.5), step: .22}); return; }
   if (st === 'mitered'){ const r = Math.min(2.75, w / 4, h / 4); miterFrame(g, x, y, w, h, z, r, slot); stepAndPanel(g, x, y, w, h, z, r, slot); return; }
   if (st === 'stepped'){ const r = Math.min(2.25, w / 4, h / 4); bx(g, x, y, z, r, h, T, null, slot); bx(g, x + w - r, y, z, r, h, T, null, slot); bx(g, x + r, y, z, w - 2*r, r, T, null, slot); bx(g, x + r, y + h - r, z, w - 2*r, r, T, null, slot); stepAndPanel(g, x, y, w, h, z, r, slot); return; }
   const r = st === 'slim' ? 1.25 : 2.5;
@@ -582,7 +596,7 @@ function styledFront(g, x, y, w, h, z, slot){
 }
 function glassFront(g, x, y, w, h, z, slot){
   const sty = styleOf(slot), r = sty === 'slim' || sty === 'slab' ? 1.25 : sty === 'mitered' ? 2.75 : 2.25, T = .75;
-  if (sty === 'mitered'){ miterFrame(g, x, y, w, h, z, r, slot); bx(g, x + r, y + r, z + .3, w - 2*r, h - 2*r, .15, STD.glass); return; }
+  if (sty === 'mitered' || sty === 'cherrymiter' || sty === 'navymiter'){ miterFrame(g, x, y, w, h, z, r, slot); bx(g, x + r, y + r, z + .3, w - 2*r, h - 2*r, .15, STD.glass); return; }
   bx(g, x, y, z, r, h, T, null, slot); bx(g, x + w - r, y, z, r, h, T, null, slot);
   bx(g, x + r, y, z, w - 2*r, r, T, null, slot); bx(g, x + r, y + h - r, z, w - 2*r, r, T, null, slot);
   bx(g, x + r, y + r, z + .3, w - 2*r, h - 2*r, .15, STD.glass);
@@ -889,7 +903,9 @@ $('#render').onclick = () => { if (pt.on){ stopPT(); status('Render stopped.'); 
 
 /* ---------- AI photoreal (server, Replicate) ---------- */
 const STYLE_DESC = {shaker: 'Shaker: square 5-piece door, 2.5" flat frame, flat recessed center panel', slim: 'slim Shaker: 1.25" narrow flat frame, flat recessed panel', slab: 'flat slab door, no frame', fluted: 'slab door with vertical fluted (reeded) face',
-  bead: 'Shaker frame with a beadboard (vertical V-groove) center panel', stepped: 'square-cornered 2.25" flat frame with a small stepped moulding down to a flat recessed panel', mitered: '2.75" frame with mitered 45-degree corners and a small stepped moulding down to a flat recessed panel'};
+  bead: 'Shaker frame with a beadboard (vertical V-groove) center panel', stepped: 'square-cornered 2.25" flat frame with a small stepped moulding down to a flat recessed panel', mitered: '2.75" frame with mitered 45-degree corners and a small stepped moulding down to a flat recessed panel',
+  cherrymiter: 'five-piece door with mitered 45-degree corners, a thin beaded outer edge, about a 2.5" flat frame and a small stepped moulding down to a flat recessed panel (like the cherry reference door)',
+  navymiter: 'five-piece door with mitered 45-degree corners, a raised bead lip around the outer edge, a wide (about 3.25") flat frame and a fine square step down to a flat recessed panel (like the navy reference door)'};
 function finishName(k){ const f = S.fin[k], p = presetOf(k, f.preset); if (p.kind === 'matchrange') return 'painted to match the range color'; return (f.paint ? `${f.paint.brand} ${f.paint.name}${f.paint.code ? ' ' + f.paint.code : ''}` : f.preset) + (p.kind === 'match' ? '' : ` (${f.color})`); }
 function finishDesc(){
   const hw = {bar: 'bar pulls', knob: 'round knobs', cup: 'cup pulls on drawers and knobs on doors', none: 'no visible pulls'}[S.hw];
