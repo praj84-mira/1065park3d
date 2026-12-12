@@ -13,6 +13,10 @@ async function fetchData(u) { // download here: some image CDNs refuse Replicate
 }
 
 const LIST = 'lr13ab/kitchen-renders.json';
+// exact: FLUX Canny Pro (edges of the 3D view lock cabinets, doors, heights); depth: FLUX Depth Pro (volumes locked, softer);
+// creative: nano-banana-pro (uses reference photos but redraws the room freely).
+const STRUCT = { exact: 'black-forest-labs/flux-canny-pro', depth: 'black-forest-labs/flux-depth-pro' };
+const FLUX_PRE = `Photorealistic interior photograph of a kitchen and pantry in a pre-war Park Avenue apartment in New York, shot by an Architectural Digest photographer, full-frame camera, natural daylight from the windows and warm recessed ceiling lights, soft realistic shadows and reflections, real wood grain, real stone veining, crisp detail, no people, no text. Keep the room exactly as framed: 8-foot ceiling, every cabinet, door, drawer, appliance, island, counter, shelf and window exactly where it is. Materials: `;
 const LOCK = `Turn image 1 into a photorealistic interior photograph of the same kitchen, as if shot by an Architectural Digest photographer with a full-frame camera.
 Image 1 is a 3D model and is the SOURCE OF TRUTH for geometry: keep the exact camera position, lens and framing; keep every wall, window, opening, cabinet, appliance, island, counter edge, shelf and piece of furniture exactly where and how large it is in image 1. Do not move, add or remove cabinets, doors, drawers, appliances, windows or openings. Keep the number of doors and drawers on each cabinet.
 Replace the model's flat colors and simple textures with real materials exactly as described below. Cabinet door profiles must match the described style. Natural, believable daylight from the windows plus warm recessed lights; soft realistic shadows and reflections; crisp detail; real grain in the wood, real veining in the stone. No people, no text, no watermark.
@@ -34,11 +38,17 @@ export default async function handler(req, res) {
         else if (r && r.url) { const u = safeUrl(r.url); if (u) src = await fetchData(u); }
         if (src) { refs.push(src); labels.push(String(r.label || 'material').slice(0, 120)); }
       }
+      const mode = STRUCT[b.mode] ? b.mode : (b.mode === 'creative' ? 'creative' : 'exact');
       await bumpCount();
+      if (mode !== 'creative') {
+        const p = await rep(`models/${STRUCT[mode]}/predictions`, { method: 'POST', body: JSON.stringify({ input: { prompt: (FLUX_PRE + desc).slice(0, 3500), control_image: img, steps: 50, guidance: mode === 'exact' ? 25 : 20, output_format: 'jpg', safety_tolerance: 2, prompt_upsampling: false } }) });
+        await writeJson(`lr13ab/jobs/kitchen-${p.id}.json`, { view: String(b.view || '').slice(0, 40), label: String(b.label || '').slice(0, 120), mode });
+        return res.status(200).json({ id: p.id, status: p.status });
+      }
       const refText = labels.length ? `\nReference images (use them only for the look of the material or door they show, never their room or camera): ${labels.map((l, i) => `image ${i + 2} = ${l}`).join('; ')}.` : '';
       const prompt = `${LOCK}\nMaterials and finishes: ${desc}${refText}`;
-      const p = await rep(`models/${MODEL}/predictions`, { method: 'POST', body: JSON.stringify({ input: { prompt, image_input: [img, ...refs], resolution: '2K', output_format: 'jpg', aspect_ratio: 'match_input_image' } }) });
-      await writeJson(`lr13ab/jobs/kitchen-${p.id}.json`, { view: String(b.view || '').slice(0, 40), label: String(b.label || '').slice(0, 120) });
+      const p = await rep(`models/${MODEL}/predictions`, { method: 'POST', body: JSON.stringify({ input: { prompt, image_input: [img, ...refs], resolution: '2K', output_format: 'jpg', aspect_ratio: ['4:3', '3:4', '16:9', '9:16', '1:1', '3:2', '2:3'].includes(b.ar) ? b.ar : 'match_input_image' } }) });
+      await writeJson(`lr13ab/jobs/kitchen-${p.id}.json`, { view: String(b.view || '').slice(0, 40), label: String(b.label || '').slice(0, 120), mode });
       return res.status(200).json({ id: p.id, status: p.status });
     }
     if (req.method === 'GET') {
@@ -56,7 +66,7 @@ export default async function handler(req, res) {
         const path = `lr13ab/files/k${id}.jpg`;
         await put(path, Buffer.from(await out.arrayBuffer()), { access: 'private', contentType: 'image/jpeg', addRandomSuffix: false, allowOverwrite: true });
         const job = (await readJson(`lr13ab/jobs/kitchen-${id}.json`)) || {};
-        r = { id, path, at: Date.now(), view: job.view || '', label: job.label || '' };
+        r = { id, path, at: Date.now(), view: job.view || '', label: job.label || '', mode: job.mode || 'creative' };
         d.renders.push(r); if (d.renders.length > 200) d.renders = d.renders.slice(-200); await writeJson(LIST, d);
       }
       return res.status(200).json({ status: 'succeeded', render: r });
