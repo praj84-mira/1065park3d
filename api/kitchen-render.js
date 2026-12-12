@@ -3,7 +3,14 @@
 // GET ?id=  -> poll; on success saves lr13ab/files/k<id>.jpg and lists it in lr13ab/kitchen-renders.json
 import { put } from '@vercel/blob';
 import { rep, bumpCount, blobDataUrl, readJson, writeJson, MODEL } from './_rep.js';
-import { safeUrl } from './_net.js';
+import { safeUrl, UA } from './_net.js';
+
+async function fetchData(u) { // download here: some image CDNs refuse Replicate's servers
+  const r = await fetch(u, { headers: { 'user-agent': UA, accept: 'image/jpeg,image/png,image/*', referer: u.origin + '/' }, redirect: 'follow', signal: AbortSignal.timeout(10000) }).catch(() => null);
+  if (!r || !r.ok) return null; const ct = (r.headers.get('content-type') || '').split(';')[0];
+  if (!/^image\/(jpeg|png|webp)$/.test(ct)) return null; const buf = Buffer.from(await r.arrayBuffer()); if (buf.length > 3e6) return null;
+  return `data:${ct};base64,` + buf.toString('base64');
+}
 
 const LIST = 'lr13ab/kitchen-renders.json';
 const LOCK = `Turn image 1 into a photorealistic interior photograph of the same kitchen, as if shot by an Architectural Digest photographer with a full-frame camera.
@@ -24,7 +31,7 @@ export default async function handler(req, res) {
       for (const r of (Array.isArray(b.refs) ? b.refs : []).slice(0, 4)) {
         let src = null;
         if (r && /^lr13ab\/files\/[a-z0-9]+\.(jpg|png|webp)$/.test(String(r.path || ''))) src = await blobDataUrl(String(r.path));
-        else if (r && r.url) { const u = safeUrl(r.url); if (u) src = u.toString(); }
+        else if (r && r.url) { const u = safeUrl(r.url); if (u) src = await fetchData(u); }
         if (src) { refs.push(src); labels.push(String(r.label || 'material').slice(0, 120)); }
       }
       await bumpCount();
