@@ -247,7 +247,7 @@ const SLOTS = {
   hardware:{name:'Hardware and faucet', list:METALS, def:'Unlacquered brass', note:'Assumed'},
   upholstery:{name:'Banquette upholstery', list:FABRICS, def:'Oatmeal linen', note:'Assumed'},
   appliance:{name:'Appliances', list:METALS, def:'Stainless', note:''}};
-const STYLES = [['shaker','Shaker 400'],['stepped','Stepped shaker'],['mitered','Mitered, stepped'],['cherrymiter','Mitered, beaded edge (cherry door)'],['navymiter','Wide mitered, bead lip (navy door)'],['slim','Slim shaker'],['slab','Slab'],['fluted','Fluted'],['bead','Beadboard shaker']];
+const STYLES = [['shaker','Shaker 400'],['stepped','Stepped shaker'],['mitered','Mitered, stepped'],['cherrymiter','Mitered, beaded edge (cherry door)'],['navymiter','Wide mitered, bead lip (navy door)'],['beadsquare','Square frame, beaded edge (dark cherry door)'],['slim','Slim shaker'],['slab','Slab'],['fluted','Fluted'],['bead','Beadboard shaker']];
 const HWS = [['bar','Bar pulls'],['knob','Knobs'],['cup','Cups + knobs'],['none','No pulls']];
 const SPLASH = [['4in','4" ledge'],['mid','To uppers'],['full','Full height']];
 const FLOORS = [['x','Along kitchen (E–W)'],['z','Across (N–S)'],['w5','5" planks'],['w7','7" planks'],['w9','9" planks']];
@@ -570,7 +570,11 @@ function beadedMiter(g, x, y, w, h, z, slot, o){
   bx(g, x, y, z, b, h, T, null, slot); bx(g, x + w - b, y, z, b, h, T, null, slot); bx(g, x + b, y, z, w - 2 * b, b, T, null, slot); bx(g, x + b, y + h - b, z, w - 2 * b, b, T, null, slot);
   const ix = x + b + gap, iy = y + b + gap, iw = w - 2 * (b + gap), ih = h - 2 * (b + gap);
   bx(g, x + b, y + b, z, w - 2 * b, h - 2 * b, .1, STD.toe);
-  miterFrame(g, ix, iy, iw, ih, z - .08, o.r, slot);
+  if (o.square){ // cope-and-stick look: stiles run full height, rails sit between them with horizontal grain
+    const r = o.r, fz = z - .02, ft = .71, jg = .05;
+    bx(g, ix, iy, fz, r, ih, ft, null, slot); bx(g, ix + iw - r, iy, fz, r, ih, ft, null, slot);
+    for (const ry of [iy, iy + ih - r]){ const m = bx(g, ix + r + jg, ry, fz, iw - 2 * r - 2 * jg, r, ft, null, slot); if (m){ const uv = m.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getY(k), uv.getX(k)); } }
+  } else miterFrame(g, ix, iy, iw, ih, z - .08, o.r, slot);
   const s = o.step, px = ix + o.r, py = iy + o.r, pw = iw - 2 * o.r, ph = ih - 2 * o.r;
   if (s > 0){ bx(g, px, py, z, s, ph, .42, null, slot); bx(g, px + pw - s, py, z, s, ph, .42, null, slot); bx(g, px + s, py, z, pw - 2 * s, s, .42, null, slot); bx(g, px + s, py + ph - s, z, pw - 2 * s, s, .42, null, slot); }
   bx(g, px + s, py + s, z, pw - 2 * s, ph - 2 * s, .15, null, slot);
@@ -585,6 +589,7 @@ function styledFront(g, x, y, w, h, z, slot){
   const st = styleOf(slot), T = .75;
   if (st === 'slab' || st === 'fluted' || w < 7 || h < 7){ bx(g, x, y, z, w, h, T, null, slot, st === 'fluted' ? 'flute' : ''); return; }
   if (st === 'cherrymiter'){ beadedMiter(g, x, y, w, h, z, slot, {bead: .3, r: Math.min(2.3, w / 4.5, h / 4.5), step: .5}); return; }
+  if (st === 'beadsquare'){ beadedMiter(g, x, y, w, h, z, slot, {bead: .32, r: Math.min(2.4, w / 4.5, h / 4.5), step: .45, square: true}); return; }
   if (st === 'navymiter'){ beadedMiter(g, x, y, w, h, z, slot, {bead: .55, r: Math.min(2.9, w / 4.5, h / 4.5), step: .22}); return; }
   if (st === 'mitered'){ const r = Math.min(2.75, w / 4, h / 4); miterFrame(g, x, y, w, h, z, r, slot); stepAndPanel(g, x, y, w, h, z, r, slot); return; }
   if (st === 'stepped'){ const r = Math.min(2.25, w / 4, h / 4); bx(g, x, y, z, r, h, T, null, slot); bx(g, x + w - r, y, z, r, h, T, null, slot); bx(g, x + r, y, z, w - 2*r, r, T, null, slot); bx(g, x + r, y + h - r, z, w - 2*r, r, T, null, slot); stepAndPanel(g, x, y, w, h, z, r, slot); return; }
