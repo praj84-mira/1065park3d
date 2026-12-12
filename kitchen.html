@@ -45,7 +45,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
     <button class="btn" id="move" aria-pressed="false" title="Turn on to drag items">Move items</button>
     <button class="btn" id="undo" title="Undo (Ctrl+Z)">Undo</button>
     <button class="btn" id="redo" title="Redo">Redo</button>
-    <button class="btn hot" id="render">Photoreal render</button>
+    <button class="btn hot" id="ai" title="AI photo of this view, about a minute">✨ AI photoreal</button>
+    <button class="btn" id="render" title="Ray-traced in your browser; sharpens over a minute or two">Ray-trace</button>
     <button class="btn" id="shot">Save image</button>
   </div>
 </header>
@@ -140,6 +141,7 @@ aside{border-left:1px solid var(--line);background:var(--panel);display:grid;gri
     <div class="row"><span>Name</span><input type="text" id="schname" placeholder="e.g. Oak island, soapstone"></div>
     <p><button class="mini" id="schsave">Save current as scheme</button> <button class="mini" id="reset">Reset to drawings</button></p>
     <div id="schlist"></div>
+    <h3>Renders</h3><div id="rlist" style="display:grid;gap:8px"></div>
     <p class="note" id="savestate"></p>
   </div>
 </aside>
@@ -859,31 +861,94 @@ function updateVisibility(){
 function loop(){
   requestAnimationFrame(loop);
   if (camera === persp) controls.update(); else oc.update();
-  if (pt.on && pt.tracer){ pt.tracer.renderSample(); const n = Math.floor(pt.tracer.samples); if (n !== pt.last){ pt.last = n; status(`Photoreal render: ${n} samples${n >= pt.max ? ' (done)' : ''}. Move the camera to exit.`); } if (pt.tracer.samples >= pt.max) pt.on = false; return; }
+  if (pt.on && pt.tracer){ pt.tracer.renderSample(); const n = Math.floor(pt.tracer.samples); if (n !== pt.last){ pt.last = n; status(`Ray-trace: ${n} of ${pt.max} passes${n >= pt.max ? ' (done)' : ''}. Move the camera to exit.`); } if (pt.tracer.samples >= pt.max) pt.on = false; return; }
   if (!needs) return; needs = false; updateVisibility(); renderer.render(scene, camera); placeTag();
 }
 
 /* ---------- photoreal (path tracing) ---------- */
-const pt = {on: false, tracer: null, max: 600, last: -1};
+const pt = {on: false, tracer: null, max: 250, last: -1};
 async function startPT(){
   if (camera === ortho){ status('Switch to a 3D view to render.'); return; }
   status('Loading the path tracer…');
   try {
     if (!pt.mod) pt.mod = await import('three-gpu-pathtracer');
     const {WebGLPathTracer, GradientEquirectTexture} = pt.mod;
-    if (!pt.tracer){ pt.tracer = new WebGLPathTracer(renderer); pt.tracer.tiles.set(2, 2); pt.tracer.filterGlossyFactor = .5; pt.tracer.renderScale = Math.min(1, 1.5 / renderer.getPixelRatio()); pt.tracer.minSamples = 1;
+    if (!pt.tracer){ pt.tracer = new WebGLPathTracer(renderer); pt.tracer.tiles.set(1, 1); pt.tracer.bounces = 5; if ('transmissiveBounces' in pt.tracer) pt.tracer.transmissiveBounces = 3; pt.tracer.filterGlossyFactor = .6; pt.tracer.renderScale = Math.min(.75, 1.25 / renderer.getPixelRatio()); pt.tracer.minSamples = 1;
       pt.grad = new GradientEquirectTexture(); pt.grad.topColor.set('#dfe9f7'); pt.grad.bottomColor.set('#b9b2a6'); pt.grad.update(); }
     updateVisibility();
     pt.savedEnv = scene.environment; scene.environment = pt.grad; scene.environmentIntensity = 1.2;
     for (const s of spots) s.radius = .04;
-    pt.tracer.setScene(scene, camera); pt.on = true; pt.last = -1; $('#render').textContent = 'Stop render'; status('Photoreal render running…');
+    pt.tracer.setScene(scene, camera); pt.on = true; pt.last = -1; $('#render').textContent = 'Stop ray-trace'; status('Ray-tracing: a rough image appears in seconds and sharpens over a minute or two. Move the camera to stop.');
   } catch (e){ console.error(e); status('Photoreal render is not available in this browser. The live view still works.'); stopPT(); }
 }
 function stopPT(){
   if (pt.savedEnv){ scene.environment = pt.savedEnv; scene.environmentIntensity = .55; pt.savedEnv = null; }
-  pt.on = false; $('#render').textContent = 'Photoreal render'; dirtyFrame();
+  pt.on = false; $('#render').textContent = 'Ray-trace'; dirtyFrame();
 }
 $('#render').onclick = () => { if (pt.on){ stopPT(); status('Render stopped.'); } else startPT(); };
+
+/* ---------- AI photoreal (server, Replicate) ---------- */
+const STYLE_DESC = {shaker: 'Shaker: square 5-piece door, 2.5" flat frame, flat recessed center panel', slim: 'slim Shaker: 1.25" narrow flat frame, flat recessed panel', slab: 'flat slab door, no frame', fluted: 'slab door with vertical fluted (reeded) face',
+  bead: 'Shaker frame with a beadboard (vertical V-groove) center panel', stepped: 'square-cornered 2.25" flat frame with a small stepped moulding down to a flat recessed panel', mitered: '2.75" frame with mitered 45-degree corners and a small stepped moulding down to a flat recessed panel'};
+function finishName(k){ const f = S.fin[k], p = presetOf(k, f.preset); if (p.kind === 'matchrange') return 'painted to match the range color'; return (f.paint ? `${f.paint.brand} ${f.paint.name}${f.paint.code ? ' ' + f.paint.code : ''}` : f.preset) + (p.kind === 'match' ? '' : ` (${f.color})`); }
+function finishDesc(){
+  const hw = {bar: 'bar pulls', knob: 'round knobs', cup: 'cup pulls on drawers and knobs on doors', none: 'no visible pulls'}[S.hw];
+  const r = S.fin.range, rp = presetOf('range', r.preset);
+  return [
+    ...CAB_SLOTS.map(k => `${SLOTS[k].name}: ${finishName(k)}, doors are ${STYLE_DESC[styleOf(k)]}`),
+    `Cabinet hardware: ${hw} in ${S.fin.hardware.preset}; faucet in the same finish`,
+    `Countertops: ${S.fin.counter.preset}`,
+    `Backsplash: ${presetOf('splash', S.fin.splash.preset).kind === 'match' ? 'the same stone as the counters, as a slab' : S.fin.splash.preset}, ${{'4in': '4-inch ledge', mid: 'up to the upper cabinets', full: 'full height to the ceiling'}[S.splash]}`,
+    `Floor: ${S.fin.floor.preset}${presetOf('floor', S.fin.floor.preset).kind === 'herring' ? ', 5x24-inch planks in herringbone' : ''}`,
+    `Range: AGA Elise 36-inch induction range in ${r.preset.replace('AGA ', '')}${rp.line === 'soho' ? ' with a stainless steel control panel' : ''}, black ceramic glass induction top, single oven door with a towel-bar handle, cross-shaped knurled knobs, handle and knobs in ${r.trim}`,
+    `Range hood: ${finishName('hood')}`, `Walls and ceiling: ${finishName('walls')}`, `Banquette cushions: ${S.fin.upholstery.preset}`,
+    'Upper cabinets with glass doors over the dishwasher run; open oak shelves in front of the column by the sink'].join('. ') + '.';
+}
+function renderRefs(){
+  const out = [];
+  for (const k of CAB_SLOTS){ const f = S.fin[k]; if (f.styleRef && f.styleRef.id) out.push({label: `the door style and finish of the ${SLOTS[k].name.toLowerCase()}`, path: f.styleRef.id}); }
+  const c = S.fin.counter; if (c.photo && c.photo.from) out.push({label: `the countertop and backsplash stone (${c.preset})`, url: c.photo.from});
+  const fl = S.fin.floor; if (fl.photo && fl.photo.from) out.push({label: `the floor (${fl.preset})`, url: fl.photo.from});
+  return out.slice(0, 4);
+}
+function captureView(max = 1600){
+  stopPT(); const wasSel = selBox.visible; selBox.visible = false; $('#tag').style.display = 'none';
+  updateVisibility(); renderer.render(scene, camera);
+  const src = renderer.domElement, k = Math.min(1, max / src.width), c = document.createElement('canvas'); c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); selBox.visible = wasSel; dirtyFrame(); return c.toDataURL('image/jpeg', .88);
+}
+function showRender(url, note){
+  let m = $('#rmodal'); if (!m){ m = document.createElement('div'); m.id = 'rmodal'; m.style.cssText = 'position:fixed;inset:0;background:rgba(10,12,15,.86);display:grid;grid-template-rows:1fr auto;gap:10px;padding:16px;z-index:50'; document.body.append(m); }
+  m.innerHTML = `<div style="min-height:0;display:grid;place-items:center"><img alt="AI photoreal render of the kitchen" style="max-width:100%;max-height:100%;border-radius:8px"></div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><span class="pill"></span><a class="btn" download="1065-park-kitchen-render.jpg" style="display:inline-grid;place-items:center;text-decoration:none">Download</a><button class="btn">Close</button></div>`;
+  m.querySelector('img').src = url; m.querySelector('a').href = url; m.querySelector('.pill').textContent = note || 'AI render: check proportions against the model before relying on it.';
+  m.querySelector('button').onclick = () => m.remove(); m.onclick = e => { if (e.target === m) m.remove(); };
+}
+let aiJob = null;
+$('#ai').onclick = async () => {
+  if (aiJob) return; if (camera === ortho){ status('Switch to a 3D view first.'); return; }
+  aiJob = true; $('#ai').disabled = true; $('#ai').textContent = '✨ Rendering…';
+  try {
+    const r = await fetch('/api/kitchen-render', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({image: captureView(), desc: finishDesc(), refs: renderRefs(), view: viewName, label: $('#view').selectedOptions[0]?.textContent || ''})});
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    const t0 = Date.now(); status('AI photoreal: rendering this view, usually under a minute. You can keep working.');
+    while (Date.now() - t0 < 240000){
+      await new Promise(res => setTimeout(res, 3000));
+      const q = await fetch('/api/kitchen-render?id=' + j.id, {cache: 'no-store'}); const k = await q.json().catch(() => ({}));
+      if (k.status === 'succeeded'){ showRender('/api/file?p=' + encodeURIComponent(k.render.path)); status('AI photoreal ready. It\'s also saved under Schemes → Renders.'); return; }
+      if (k.status === 'failed' || k.status === 'canceled' || k.error) throw new Error(k.error || 'Render failed');
+      status(`AI photoreal: ${Math.round((Date.now() - t0) / 1000)}s…`);
+    }
+    throw new Error('Timed out. Check Schemes → Renders in a minute.');
+  } catch (e){ status('AI photoreal failed: ' + e.message); }
+  finally { aiJob = null; $('#ai').disabled = false; $('#ai').textContent = '✨ AI photoreal'; }
+};
+async function listRenders(){
+  const el = $('#rlist'); if (!el) return;
+  try { const j = await (await fetch('/api/kitchen-render?list=1', {cache: 'no-store'})).json(); const rs = (j.renders || []).slice().reverse();
+    el.innerHTML = rs.length ? rs.map(r => `<button class="slot" data-r="${esc(r.path)}" style="padding:0;overflow:hidden;display:block;width:100%"><img loading="lazy" alt="" src="/api/file?p=${encodeURIComponent(r.path)}" style="width:100%;display:block"><span class="note" style="display:block;padding:4px 8px">${esc(r.label || r.view)} · ${esc(new Date(r.at).toLocaleString())}</span></button>`).join('') : '<p class="note">No AI renders yet.</p>';
+    el.onclick = e => { const b = e.target.closest('[data-r]'); if (b) showRender('/api/file?p=' + encodeURIComponent(b.dataset.r), 'Saved render'); };
+  } catch (e){ el.innerHTML = '<p class="note">Couldn\'t load renders.</p>'; }
+}
 
 /* ---------- selection, drag ---------- */
 let selId = null, moveMode = false; const selBox = new THREE.Box3Helper(new THREE.Box3(), 0xe0553a); selBox.visible = false; scene.add(selBox);
@@ -1115,7 +1180,7 @@ $('#itemform').addEventListener('click', e => { const a = e.target.dataset.a, it
   if (a === 'fin'){ openSlot(it.slot); return; }
   rebuildItems(); renderItemForm(); commit('Updated.'); });
 function tab(n){ for (const t of ['fin','item','chat','sch']){ $('#t-' + t).setAttribute('aria-selected', t === n); $('#p-' + t).classList.toggle('show', t === n); } }
-for (const t of ['fin','item','chat','sch']) $('#t-' + t).onclick = () => { tab(t); if (t === 'sch') listSchemes(); };
+for (const t of ['fin','item','chat','sch']) $('#t-' + t).onclick = () => { tab(t); if (t === 'sch'){ listSchemes(); listRenders(); } };
 $('#view').onchange = e => setView(e.target.value);
 $('#move').onclick = () => { moveMode = !moveMode; $('#move').classList.toggle('on', moveMode); $('#move').setAttribute('aria-pressed', moveMode); status(moveMode ? 'Move items is on: drag a cabinet or furniture piece. Edges snap to walls and neighbors.' : 'Move items is off.'); if (moveMode) tab('item'); };
 $('#shot').onclick = () => {
